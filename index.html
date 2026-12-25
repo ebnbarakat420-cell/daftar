@@ -65,6 +65,7 @@ td button{width:auto;padding:4px 9px;background:transparent;color:var(--bad);bor
 button.folder{display:flex;justify-content:space-between;align-items:center}.folder svg{vertical-align:-4px}
 button.peek{color:var(--ink);text-align:right;font-weight:400;border:1px solid var(--gold)}.peek b{display:block}
 #zoom{position:fixed;inset:0;background:#fff;z-index:40;overflow:auto;display:flex;align-items:center;justify-content:center}#zoom img{width:100%;max-height:100%;object-fit:contain}
+#scan{position:fixed;inset:0;z-index:35;background:#000;color:#fff;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:16px;text-align:center}#scan video{width:100%;max-height:65vh;object-fit:cover;border:3px solid #d4a72c;border-radius:12px}[data-scan]{width:100%}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap">
 <div class="wrap"><header id="top"><h1>مبيعات قـصـر الـهـوانـم ⦗99⦘</h1><button type="button" id="menu" aria-label="القايمة" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></header><p id="msg" role="status">بيتم تحميل البيانات…</p><main id="view"></main></div>
@@ -96,7 +97,7 @@ function calc(list){
     if(t.k==="debt"){if(p)move("دين قديم",sup?-t.total:t.total,true);continue}
     if(t.k==="pay"){if(p){move(sup?"أعطيت":"أخذت",sup?t.total:-t.total,true);s.cash+=sup?-t.total:t.total}continue}
     const paid=t.paid??t.total;
-    if(t.k==="item"){seq++;items[t.id]={id:t.id,code:t.code?String(t.code):String(seq),name:t.name,price:t.price,min:t.min,q:0,v:0,u:0,del:t.del};continue}
+    if(t.k==="item"){seq++;items[t.id]={id:t.id,code:t.code?String(t.code):String(seq),name:t.name,price:t.price,min:t.min,bar:t.bar||"",q:0,v:0,u:0,del:t.del};continue}
     const it=items[t.item],cur=t.d.slice(0,7)===m;
     if(t.k==="adj"){if(it){const q=r2(it.q+t.qty);if(q<0){bad=true;continue}it.v=q?r2(t.qty<0?it.v*q/it.q:it.v+t.qty*it.u):0;it.q=q}continue}
     if(t.k==="sret"){if(it){const c=r2(t.qty*(it.q?it.v/it.q:it.u));it.q=r2(it.q+t.qty);it.v=r2(it.v+c);s.cash-=t.total;
@@ -145,10 +146,10 @@ const codeTaken=(code,skip)=>calc(tx).items.some(i=>i.id!==skip&&i.code===code);
 const norm=s=>digits(s).replace(/[\u064B-\u0652\u0640]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").toLowerCase().trim();
 const searchBox=(id,label="بحث بالاسم",hint="اكتب اسم الصنف",extra="")=>`<label>${label}<input id="${id}" type="search" placeholder="${hint}" autocomplete="off" ${extra}></label>`;
 const options=items=>items.map(i=>`<option value="${esc(i.id)}">${esc(i.code)} · ${esc(i.name)} (متاح ${i.q})</option>`).join("")||'<option value="">مفيش صنف كده</option>';
-const pick=items=>`<div class="grid">${searchBox("findcode","بحث بالكود","اكتب الكود",'inputmode="numeric"')}${searchBox("find")}</div>`+`<label>الصنف<select name="item" id="f-item" required>${options(items)}</select></label>`;
+const pick=items=>`<div class="grid">${searchBox("findcode","بحث بالكود","اكتب الكود",'inputmode="numeric"')}${searchBox("find")}</div>`+scanBtn("pick")+`<label>الصنف<select name="item" id="f-item" required>${options(items)}</select></label>`;
 function itemRow(i){
-  if(editItem===i.id)return `<form data-k="x" data-n="${esc(norm(i.code+" "+i.name))}">${inp("icode","الكود","text",i.code)}${inp("iname","اسم الصنف","text",i.name)}${inp("iprice","سعر البيع","number",i.price)}${inp("imin","نبهني لما يوصل لـ","number",i.min)}${inp("iqty","الكمية الموجودة فعلاً","number",i.q)}<div class="grid"><button type="button" data-saveitem="${esc(i.id)}">حفظ التعديل</button><button type="button" class="alt" data-cancelitem="1">رجوع</button></div></form>`;
-  return `<div class="row" data-n="${esc(norm(i.code+" "+i.name))}"><div>${esc(i.name)}<small>كود <strong>${esc(i.code)}</strong> · سعر البيع ${money(i.price)} · متوسط التكلفة ${i.q?money(i.v/i.q):"—"}</small></div><b class="${i.q<=i.min?"low":""}">${i.q}</b><button class="open" data-edititem="${esc(i.id)}">تعديل</button><button data-deli="${esc(i.id)}">حذف</button></div>`;
+  if(editItem===i.id)return `<form data-k="x" data-n="${esc(norm(i.code+" "+i.name+" "+(i.bar||"")))}">${inp("icode","الكود","text",i.code)}${inp("iname","اسم الصنف","text",i.name)}${inp("ibar","الباركود","text",i.bar||"")}${scanBtn("edit")}${inp("iprice","سعر البيع","number",i.price)}${inp("imin","نبهني لما يوصل لـ","number",i.min)}${inp("iqty","الكمية الموجودة فعلاً","number",i.q)}<div class="grid"><button type="button" data-saveitem="${esc(i.id)}">حفظ التعديل</button><button type="button" class="alt" data-cancelitem="1">رجوع</button></div></form>`;
+  return `<div class="row" data-n="${esc(norm(i.code+" "+i.name+" "+(i.bar||"")))}"><div>${esc(i.name)}<small>كود <strong>${esc(i.code)}</strong> · سعر البيع ${money(i.price)} · متوسط التكلفة ${i.q?money(i.v/i.q):"—"}</small></div><b class="${i.q<=i.min?"low":""}">${i.q}</b><button class="open" data-edititem="${esc(i.id)}">تعديل</button><button data-deli="${esc(i.id)}">حذف</button></div>`;
 }
 const stat=(l,v,c="")=>`<div class="stat ${c}"><small>${l}</small><b>${v}</b></div>`;
 
@@ -362,10 +363,64 @@ async function saveBuy(){
 
 /* قايمة أصناف جديدة */
 function newItemsForm(){
-  return head("قايمة أصناف جديدة")+`<form data-k="item">${field("code","الكود (سيبه فاضي ياخد رقم لوحده)","text",'maxlength="20"')}${field("name","اسم الصنف","text",'maxlength="60"')}${field("price","سعر البيع","number")}${field("min","نبهني لما يوصل لـ","number",'value="0"')}
+  return head("قايمة أصناف جديدة")+`<form data-k="item">${field("code","الكود (سيبه فاضي ياخد رقم لوحده)","text",'maxlength="20"')}${field("name","اسم الصنف","text",'maxlength="60"')}${field("bar","الباركود (اختياري)","text",'maxlength="40"')}${scanBtn("new")}${field("price","سعر البيع","number")}${field("min","نبهني لما يوصل لـ","number",'value="0"')}
   <button type="button" class="alt" id="additem">+ أضف صنف للقايمة</button>
   <button>حفظ الأصناف${icart.length?" ("+icart.length+")":""}</button></form>`;
 }
+const toBar=v=>digits(String(v||"")).replace(/\s/g,"");
+const barTaken=(bar,skip)=>calc(tx).items.some(i=>i.id!==skip&&i.bar===bar);
+const scanBtn=k=>`<button type="button" class="alt" data-scan="${k}">📷 امسح الباركود بالكاميرا</button>`;
+let lowOpen=false;
+const lowList=items=>items.filter(i=>i.q<=i.min).sort((a,b)=>a.q-b.q);
+const lowText=L=>["نواقص "+new Date().toLocaleDateString("en-GB"),...L.map((i,n)=>`${n+1}) ${i.name}`),"محتاجين نطلبهم، ابعت السعر والمتاح"].join("\n");
+function lowView(items){
+  if(!items.length)return "";const L=lowList(items);
+  return `<p><button type="button" class="alt folder" data-low="1" aria-expanded="${lowOpen}"><span>النواقص (${L.length})</span><span>${lowOpen?"قفل ▲":"فتح ▼"}</span></button></p>`+(!lowOpen?"":L.length?L.map(i=>`<div class="row"><div>${esc(i.name)}<small>كود ${esc(i.code)} · التنبيه عند ${i.min}</small></div><b class="low">${i.q}</b></div>`).join("")+`<p><a class="wa" href="https://wa.me/?text=${encodeURIComponent(lowText(L))}" target="_blank" rel="noopener">ابعت القايمة على واتساب</a></p><p><button type="button" class="alt" data-lowcopy="1">نسخ القايمة</button></p>`:"<p>مفيش نواقص دلوقتي ✓</p>");
+}
+// قراءة الباركود بالكاميرا
+let stopScan=null;
+async function scan(kind){
+  if(stopScan)return;
+  if(!("BarcodeDetector" in window)||!navigator.mediaDevices?.getUserMedia)return alert("المتصفح ده مش بيقرا الباركود. افتح التطبيق من Chrome، أو اكتب الرقم بإيدك.");
+  const box=document.createElement("div");box.id="scan";
+  box.innerHTML='<video playsinline muted></video><p>وجّه الكاميرا على خطوط الباركود</p><button type="button">إلغاء</button>';
+  document.body.appendChild(box);
+  let stream,done=false,last="";
+  const stop=()=>{done=true;stopScan=null;stream?.getTracks().forEach(t=>t.stop());box.remove()};
+  stopScan=stop;box.querySelector("button").onclick=stop;
+  try{
+    const want=["ean_13","ean_8","upc_a","upc_e","code_128","code_39","itf","qr_code"],has=await BarcodeDetector.getSupportedFormats(),formats=want.filter(f=>has.includes(f));
+    if(!formats.length)throw new Error("unsupported");
+    const det=new BarcodeDetector({formats});
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
+    if(done)return stream.getTracks().forEach(t=>t.stop());
+    const v=box.querySelector("video");v.srcObject=stream;await v.play();
+    const tick=async()=>{if(done)return;
+      try{const r=(await det.detect(v))[0]?.rawValue;
+        // لازم نفس الرقم مرتين ورا بعض
+        if(r&&r===last){if(done)return;stop();navigator.vibrate?.(120);return scanned(kind,toBar(r))}
+        if(r)last=r}catch(_){}
+      setTimeout(tick,150)};
+    tick();
+  }catch(e){if(done)return;stop();alert(e?.name==="NotAllowedError"?"لازم تسمح للتطبيق يستخدم الكاميرا.":"الكاميرا أو قارئ الباركود مش شغال. اكتب الرقم بإيدك.")}
+}
+function scanned(kind,code){
+  const items=calc(tx).items,it=items.find(i=>i.bar===code)||items.find(i=>i.code===code);
+  if(kind==="new"||kind==="edit"){const el=$(kind==="new"?"f-bar":"ibar");if(!el)return;el.value=code;
+    const other=items.find(i=>i.bar===code&&i.id!==editItem);if(other)alert("الباركود ده متسجل لصنف: "+other.name);return}
+  if(!it)return alert("الباركود "+code+" مش متسجل لأي صنف.\nسجّله من «الأصناف» ← تعديل ← الباركود.");
+  if(kind==="stock"){const el=$("findstock");if(!el)return;el.value=it.bar||it.code;el.dispatchEvent(new Event("input",{bubbles:true}));el.scrollIntoView({block:"center"});return}
+  const sel=$("f-item");if(!sel)return;
+  if($("find"))$("find").value="";if($("findcode"))$("findcode").value="";
+  sel.innerHTML=options(items);sel.value=it.id;sel.dispatchEvent(new Event("change",{bubbles:true}));$("f-qty")?.focus();
+}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)stopScan?.()});
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.scan)scan(b.dataset.scan);
+  if(b.dataset.low){lowOpen=!lowOpen;render()}
+  if(b.dataset.lowcopy){const t=lowText(lowList(calc(tx).items));try{await navigator.clipboard.writeText(t);say("اتنسخت. الصقها في الواتساب")}catch(_){prompt("انسخ القايمة",t)}}
+});
 function takeItem(){
   const name=$("f-name").value.trim(),price=$("f-price").value;
   if(!name){say("اكتب اسم الصنف");return false}
@@ -373,10 +428,12 @@ function takeItem(){
   if(calc(tx).items.some(i=>i.name===name)||icart.some(i=>i.name===name)){say("الصنف ده متسجل قبل كده");return false}
   const typed=toCode($("f-code").value),code=typed||nextCode(icart.map(i=>i.code));
   if(typed&&(codeTaken(typed)||icart.some(i=>i.code===typed))){say("الكود "+typed+" متسجل لصنف تاني");return false}
-  icart.push({code,name,price:r2(Number(price)),min:Number($("f-min").value)||0});draft();return true;
+  const bar=toBar($("f-bar").value);
+  if(bar&&(barTaken(bar)||icart.some(i=>i.bar===bar))){say("الباركود ده متسجل لصنف تاني");return false}
+  icart.push({bar,code,name,price:r2(Number(price)),min:Number($("f-min").value)||0});draft();return true;
 }
 async function saveItems(){
-  if($("f-name").value.trim()!==""){if(!takeItem())return;$("f-name").value=$("f-code").value=""}
+  if($("f-name").value.trim()!==""){if(!takeItem())return;$("f-name").value=$("f-code").value=$("f-bar").value=""}
   if(!icart.length)return say("ضيف صنف للقايمة الأول");
   const have=new Set(calc(tx).items.map(i=>i.name)),used=new Set(calc(tx).items.map(i=>i.code)),recs=icart.filter(i=>!have.has(i.name)).map(i=>{let code=i.code;if(!code||used.has(code))code=nextCode([...used]);used.add(code);return {k:"item",...i,code}});
   if(!recs.length){icart=[];draft();render();return say("الأصناف دي متسجلة بالفعل")}
@@ -568,7 +625,7 @@ function render(){
   }
   if(tab==="ret")h=items.length?retView(items):`<p>ضيف صنف الأول من «الأصناف».</p>`;
   if(tab==="items"){
-    h=newItemsForm()+`<h2>المخزون</h2>`+(items.length?searchBox("findstock","بحث في المخزون","بالاسم أو الكود")+items.map(itemRow).join(""):"<p>لسه مفيش أصناف.</p>");
+    h=newItemsForm()+lowView(items)+`<h2>المخزون</h2>`+(items.length?searchBox("findstock","بحث في المخزون","بالاسم أو الكود")+scanBtn("stock")+items.map(itemRow).join(""):"<p>لسه مفيش أصناف.</p>");
   }
   if(tab==="cost")h=`<h2>مصروف</h2><form data-k="cost"><label>النوع<select name="note" id="f-note"><option>إيجار</option><option>رواتب</option><option>كهربا ومياه</option><option>أكياس وتغليف</option><option>توصيل</option><option>عمولة مسوق</option><option>أخرى</option></select></label>${field("total","المبلغ","number","required")}<button>حفظ المصروف</button></form>`;
   if(tab==="log"){
@@ -639,10 +696,11 @@ document.addEventListener("click",async e=>{
     if(!name)return say("اكتب اسم الصنف");
     if(items.some(i=>i.id!==it.id&&i.name===name))return say("فيه صنف تاني بنفس الاسم");
     if(codeTaken(code,it.id))return say("الكود "+code+" متسجل لصنف تاني");
+    const bar=toBar($("ibar").value);if(bar&&barTaken(bar,it.id))return say("الباركود ده متسجل لصنف تاني");
     if(raw===""||q<0||price<0)return say("راجع الكمية والسعر");
     if(dq>0&&!it.u)return say("الصنف ده لسه متشتراش، زود الكمية من «شراء» عشان تتحسب التكلفة");
     if(!ready||busy)return say("استنى لحظة وحاول تاني");
-    editItem=null;await patch(it.id,{code,name,price,min},"تم التعديل ✓");
+    editItem=null;await patch(it.id,{code,name,price,min,bar},"تم التعديل ✓");
     if(dq)await add({k:"adj",item:it.id,qty:dq,from:it.q,to:q,total:0})}
   if(b.dataset.deli){const it=calc(tx).items.find(i=>i.id===b.dataset.deli);
     if(b.textContent!=="متأكد؟"){b.textContent="متأكد؟";if(it.q)say("لسه فيه "+it.q+" قطعة من "+it.name+". دوس تاني للحذف");return}
@@ -676,7 +734,7 @@ document.addEventListener("click",async e=>{
   if(b.dataset.editline){
     const i=+b.dataset.editline,L=tab==="sale"?cart:tab==="buy"?bcart:icart,l=L[i];
     L.splice(i,1);draft();sheet=false;render();
-    if(tab==="items"){$("f-code").value=l.code||"";$("f-name").value=l.name;$("f-price").value=l.price;$("f-min").value=l.min}
+    if(tab==="items"){$("f-code").value=l.code||"";$("f-bar").value=l.bar||"";$("f-name").value=l.name;$("f-price").value=l.price;$("f-min").value=l.min}
     else{$("f-item").value=l.item;$("f-qty").value=l.qty;$("f-price").value=l.price}
     preview();say("عدّل السطر ودوس «+ أضف»");$("f-qty")?.scrollIntoView({block:"center"})}
   if(b.id==="bar"){sheet=true;say("");sheetRender(calc(tx).items)}
@@ -882,7 +940,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="72fd695795",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="0d17642bf9",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
