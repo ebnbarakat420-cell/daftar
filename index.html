@@ -877,5 +877,17 @@ panel.addEventListener("submit",e=>{
   applyShop(s);panel.hidden=true;say("تم الحفظ ✓");
 });
 </script>
+<div id="upd" hidden role="status" style="position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:40;max-width:420px;margin:auto;background:#14533c;color:#fff;border:2px solid #d4a72c;border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 20px #0006">
+<strong style="flex:1">فيه تحديث جديد</strong>
+<button type="button" id="upd-go" style="flex:none;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
+</div>
+<script>
+(()=>{const VER="8292f91289",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
+go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
+check();setInterval(check,5*60*1000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)check()});
+addEventListener("online",check)})();
+</script>
 </body>
 </html>
