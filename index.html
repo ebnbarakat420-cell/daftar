@@ -105,6 +105,7 @@ label.check{display:flex;align-items:center;gap:10px;color:var(--ink);font-weigh
 .bi{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}.bi>i{font-style:normal;font-weight:700;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line);background:var(--card)}.bi.top>i{background:var(--gold);border-color:var(--gold);color:#fff}.bi .bt{display:flex;justify-content:space-between;gap:8px;font-weight:700}.bi .bar1{height:7px;border-radius:4px;background:var(--line);margin:5px 0;overflow:hidden}.bi .bar1 span{display:block;height:100%;background:var(--brand)}.bi small{display:block;color:var(--mute)}.up{color:var(--brand);font-weight:700}.down{color:var(--bad);font-weight:700}
 .imatch{font-size:.85rem;padding:8px;border-radius:8px;border:1px solid var(--gold);background:var(--card);line-height:1.6}.imatch[hidden]{display:none}.imatch.found{background:var(--brand);border-color:var(--brand);color:var(--on)}.imatch.dup{border:2px solid var(--bad);color:var(--bad);font-weight:700}.imatch button{display:block;width:100%;margin-top:6px;padding:8px;background:var(--bg);color:var(--ink);border:1px solid var(--line)}
 .supg{border:1px solid var(--line);border-top:4px solid var(--gold);border-radius:12px;background:var(--card);padding:10px;margin-bottom:12px}.supg h3{margin:0 0 4px}.sdl{border-bottom:1px solid var(--line);padding:8px 0}.sdl small{display:block;color:var(--mute)}.sdl.done>div:first-child{opacity:.6}.sdl .acts{display:flex;gap:8px;margin-top:6px}.sdl .acts button{width:auto;padding:5px 12px;background:var(--bg);color:var(--ink);border:1px solid var(--line);font-size:.85rem}.tag{font-size:.75rem;font-weight:700;border-radius:6px;padding:1px 8px;color:#fff}.tag.t-short,.seg button.t-short[aria-pressed="true"]{background:var(--bad)}.tag.t-over,.seg button.t-over[aria-pressed="true"]{background:var(--brand)}.tag.t-bad,.seg button.t-bad[aria-pressed="true"]{background:#8a6516}
+.gr.sg{grid-template-columns:minmax(0,1fr) 58px 38px 46px 54px 26px}.gr.sg select{border:0;border-inline-start:1px solid var(--line);border-radius:0;padding:0 2px;font-size:.8rem;font-weight:700;min-width:0;text-align:center;appearance:none;-webkit-appearance:none;text-align-last:center}.gr.sg select.t-short{color:var(--bad)}.gr.sg select.t-over{color:var(--brand)}.gr.sg select.t-bad{color:#8a6516}.sdr .sdnote{border:0;border-top:1px dashed var(--line);border-radius:0;padding:5px 8px;font-size:.8rem}.sdr .sdnote[hidden]{display:none}#sdtotal span small{display:block;font-weight:400;font-size:.75rem}
 .inote{margin:0;font-size:.8rem;color:var(--mute)}.inote.bad{color:var(--bad);font-weight:700}.inote[hidden],.iline:empty{display:none}.iline{margin:0;font-weight:700;text-align:left}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap">
@@ -404,9 +405,21 @@ let sd={sup:"",phone:"",ref:"",date:"",rows:[emptyS()]},sdF="open",sdQ="";
 try{const x=JSON.parse(localStorage.getItem("qasr-sd")||"null");if(x&&Array.isArray(x.rows))sd={...sd,...x}}catch(_){}
 const sdKeep=()=>{try{localStorage.setItem("qasr-sd",JSON.stringify(sd))}catch(_){}};
 const sdIn=(k,label,v,extra="")=>`<label>${label}<input data-s="${k}" value="${esc(v)}" ${extra}></label>`;
-const sdRow=(r,i)=>`<div class="ir" data-si="${i}"><div class="ihead"><strong>صنف ${i+1}</strong><button type="button" data-sdrm="${i}">✕ مسح</button></div>${sdIn("name","اسم الصنف",r.name,'list="sditems" maxlength="60" autocomplete="off"')}
-  <div class="seg three">${Object.entries(SDT).map(([k,t])=>`<button type="button" data-sdt="${k}" class="t-${k}" aria-pressed="${r.type===k}">${t}</button>`).join("")}</div>
-  <div class="i2">${sdIn("qty","الكمية",r.qty,'inputmode="decimal"')}${sdIn("price","سعر القطعة",r.price,'inputmode="decimal" placeholder="اختياري"')}</div>${sdIn("note","ملاحظة",r.note,'maxlength="80" placeholder="اختياري: لون، مقاس، كسر..."')}</div>`;
+let sdType="short";
+const sdRowTot=r=>Number(r.qty)>0&&Number(r.price)>0?money(r.qty*r.price):"";
+const sdRow=(r,i)=>`<div class="sdr" data-si="${i}"><div class="gr sg"><input data-s="name" list="sditems" value="${esc(r.name)}" maxlength="60" placeholder="اسم الصنف" autocomplete="off" aria-label="اسم الصنف"><select data-s="type" class="t-${r.type}" aria-label="النوع">${Object.entries(SDT).map(([k,t])=>`<option value="${k}" ${r.type===k?"selected":""}>${t}</option>`).join("")}</select><input data-s="qty" value="${esc(r.qty)}" inputmode="decimal" aria-label="الكمية"><input data-s="price" value="${esc(r.price)}" inputmode="decimal" aria-label="السعر"><span class="tot">${sdRowTot(r)}</span><button type="button" data-sdrm="${i}" aria-label="حذف السطر">✕</button></div><input class="sdnote" data-s="note" value="${esc(r.note)}" maxlength="80" placeholder="ملاحظة (اختياري): لون، مقاس، كسر..." aria-label="ملاحظة" ${usedS(r)?"":"hidden"}></div>`;
+function sdTotals(){
+  const t=$("sdtotal");if(!t)return;const sum=types=>r2(sd.rows.filter(r=>types.includes(r.type)).reduce((a,r)=>a+(Number(r.qty)||0)*(Number(r.price)||0),0)),mine=sum(["short","bad"]),his=sum(["over"]);
+  t.innerHTML=`<span>ليك عند المورد${his?`<small>زيادة للمورد: ${money(his)} ج.م</small>`:""}</span><b>${money(mine)} <small>ج.م</small></b>`;
+}
+const sdAdd=()=>{if(!usedS(sd.rows[sd.rows.length-1]))return;sd.rows.push({...emptyS(),type:sdType});$("sdbody").insertAdjacentHTML("beforeend",sdRow(sd.rows[sd.rows.length-1],sd.rows.length-1))};
+function sdScan(code){
+  const items=calc(tx).items,it=items.find(i=>i.bar===code)||items.find(i=>i.code===code);
+  let i=sd.rows.findIndex(r=>r.name===it.name&&r.type===sdType);
+  if(i>=0)sd.rows[i].qty=String((Number(sd.rows[i].qty)||0)+1);
+  else{i=sd.rows.findIndex(r=>!usedS(r));if(i<0)i=sd.rows.push(emptyS())-1;Object.assign(sd.rows[i],{name:it.name,type:sdType,qty:"1",price:unitCost(it)?String(r2(unitCost(it))):""})}
+  sdKeep();render();say("اتضاف "+it.name);
+}
 const sdLine=t=>`${SDT[t.type]}: ${t.name} × ${t.qty}${t.total?" = "+money(t.total)+" ج.م":""}${t.note?" ("+t.note+")":""}`;
 const sdSum=(L,types)=>r2(L.filter(t=>types.includes(t.type)).reduce((a,t)=>a+t.total,0));
 function supText(name,L){const a=sdSum(L,["short","bad"]),b=sdSum(L,["over"]),dates=[...new Set(L.map(t=>t.d))];
@@ -476,24 +489,30 @@ function supList(){
 }
 function supView(items,parties){
   const names=[...new Set([...parties.filter(p=>p.type==="s").map(p=>p.name),...tx.filter(t=>t.k==="sdiff"&&!t.void).map(t=>t.sup)])];
-  if(!sd.rows.length||usedS(sd.rows[sd.rows.length-1]))sd.rows.push(emptyS());
-  return `<div class="invhead"><h2>فروق المورد</h2></div><p><small>سجّل هنا الناقص أو الزيادة أو التالف في البضاعة. دي للمتابعة بس، مبتغيرش المخزون ولا الخزينة.</small></p>
-  <form data-k="x" id="sdform">${sdIn("sup","اسم المورد",sd.sup,'list="sdnames" maxlength="40" autocomplete="off"')}<div class="i2">${sdIn("phone","تليفون المورد",sd.phone,'inputmode="tel" maxlength="20" placeholder="للواتساب"')}${sdIn("ref","رقم فاتورة المورد",sd.ref,'maxlength="20" placeholder="اختياري"')}</div>${sdIn("date","تاريخ الاستلام",sd.date||today(),'type="date"')}
-  <div id="sdbody" style="display:grid;gap:10px">${sd.rows.map(sdRow).join("")}</div>
+  if(!sd.rows.length||usedS(sd.rows[sd.rows.length-1]))sd.rows.push({...emptyS(),type:sdType});
+  const no=new Set(tx.filter(t=>t.k==="sdiff").map(t=>t.batch||t.sup+t.d)).size+1;
+  const chips=[["sdsup","المورد",sd.sup],["sdphone","التليفون",sd.phone],["sdref","فاتورته",sd.ref],["sddate","التاريخ",sd.date]];
+  setTimeout(sdTotals);
+  return `<div class="invhead"><div><h2>فروق المورد</h2><small>${sd.date||today()}</small></div><span class="invno">رقم ${no}</span></div>
+  <form data-k="x" id="sdform">${optBar(chips)}${optBox("sdsup",sdIn("sup","اسم المورد",sd.sup,'list="sdnames" maxlength="40" autocomplete="off"'))}${optBox("sdphone",sdIn("phone","تليفون المورد (للواتساب)",sd.phone,'inputmode="tel" maxlength="20"'))}${optBox("sdref",sdIn("ref","رقم فاتورة المورد",sd.ref,'maxlength="20"'))}${optBox("sddate",sdIn("date","تاريخ الاستلام",sd.date||today(),'type="date"'))}
+  <button type="button" class="alt scanline" data-scan="sdiff">${BARS}<span>امسح الباركود</span></button>
+  <div class="seg three">${Object.entries(SDT).map(([k,t])=>`<button type="button" data-sdt="${k}" class="t-${k}" aria-pressed="${sdType===k}">${t}</button>`).join("")}</div>
+  <div class="sheetgrid"><div class="gr sg head"><span>الصنف</span><span>النوع</span><span>الكمية</span><span>السعر</span><span>المجموع</span><span></span></div><div id="sdbody">${sd.rows.map(sdRow).join("")}</div></div>
   <datalist id="sdnames">${names.map(n=>`<option value="${esc(n)}"></option>`).join("")}</datalist><datalist id="sditems">${items.map(i=>`<option value="${esc(i.name)}"></option>`).join("")}</datalist>
-  <button type="button" class="save" data-sdsave="1">حفظ الفروق</button></form>
+  <div id="sdtotal" class="totalbar" aria-live="polite"></div>
+  <button type="button" class="save" data-sdsave="1">حفظ الفروق</button><p><small>للمتابعة بس، مبتغيرش المخزون ولا الخزينة.</small></p></form>
   <h2>المتابعة</h2><div class="seg three">${[["open","لسه مفتوحة"],["done","اتسوّت"],["all","الكل"]].map(([k,t])=>`<button type="button" data-sdf="${k}" aria-pressed="${sdF===k}">${t}</button>`).join("")}</div>
   ${searchBox("findsup","بحث","اسم المورد أو الصنف",`value="${esc(sdQ)}"`)}<div id="suplist">${supList()}</div>`;
 }
 async function saveDiffs(){
   const rows=sd.rows.filter(usedS),sup=sd.sup.trim();
   if(!rows.length)return say("اكتب صنف الأول");
-  if(!sup)return say("اكتب اسم المورد");
+  if(!sup){custOpen={sdsup:true};render();document.querySelector('#sdform [data-s="sup"]')?.focus();return say("اكتب اسم المورد")}
   for(const r of rows){if(!r.name.trim())return say("فيه سطر من غير اسم صنف");if(!(Number(r.qty)>0))return say("اكتب كمية "+r.name)}
   const when=sd.date||today();
   const made=rows.map(()=>newId());
-  if(!await addMany(rows.map((r,i)=>({id:made[i],k:"sdiff",sup,phone:sd.phone.trim(),ref:sd.ref.trim(),name:r.name.trim(),type:r.type,qty:r2(Number(r.qty)),price:r2(Number(r.price)||0),total:r2(Number(r.qty)*(Number(r.price)||0)),note:r.note.trim(),done:0,d:when})),"تم حفظ الفروق ✓"))return;
-  sd={sup:"",phone:"",ref:"",date:"",rows:[emptyS()]};sdF="open";sdKeep();render();
+  if(!await addMany(rows.map((r,i)=>({id:made[i],k:"sdiff",batch:made[0],sup,phone:sd.phone.trim(),ref:sd.ref.trim(),name:r.name.trim(),type:r.type,qty:r2(Number(r.qty)),price:r2(Number(r.price)||0),total:r2(Number(r.qty)*(Number(r.price)||0)),note:r.note.trim(),done:0,d:when})),"تم حفظ الفروق ✓"))return;
+  sd={sup:"",phone:"",ref:"",date:"",rows:[emptyS()]};sdType="short";custOpen={};sdF="open";sdKeep();render();
   if(await ask("اتحفظت ✓ عاوز تبعتها للمورد؟")){sdoc={ids:made};say("");render();$("inv").scrollTop=0}
 }
 document.addEventListener("input",e=>{const t=e.target;if(t.id==="findsup"){sdQ=t.value;$("suplist").innerHTML=supList();return}
@@ -501,12 +520,13 @@ document.addEventListener("input",e=>{const t=e.target;if(t.id==="findsup"){sdQ=
   if(k==="qty"||k==="price")t.value=digits(t.value).replace(/[^0-9.]/g,"");
   const box=t.closest("[data-si]");
   if(box){const r=sd.rows[Number(box.dataset.si)];if(!r)return;r[k]=t.value;
-    if(usedS(sd.rows[sd.rows.length-1])){sd.rows.push(emptyS());$("sdbody").insertAdjacentHTML("beforeend",sdRow(sd.rows[sd.rows.length-1],sd.rows.length-1))}}
-  else sd[k]=t.value;
-  sdKeep()});
-document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.closest?.("#sdform")&&e.target.matches("input")){e.preventDefault();e.target.blur()}});
+    if(k==="type")t.className="t-"+t.value;
+    box.querySelector(".tot").textContent=sdRowTot(r);box.querySelector(".sdnote").hidden=!usedS(r);sdAdd()}
+  else{sd[k]=t.value;const c=document.querySelector(`[data-cust="sd${k}"]`);if(c)c.textContent=c.dataset.label+(t.value?" ✓":" +")}
+  sdTotals();sdKeep()});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.closest?.("#sdform")&&e.target.matches("input")){e.preventDefault();const all=[...document.querySelectorAll("#sdbody input:not([hidden])")],n=all.indexOf(e.target);if(n>=0&&all[n+1])all[n+1].focus();else e.target.blur()}});
 document.addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
-  if(d.sdt){const box=b.closest("[data-si]"),r=sd.rows[Number(box.dataset.si)];r.type=d.sdt;box.querySelectorAll("[data-sdt]").forEach(x=>x.setAttribute("aria-pressed",x===b));sdKeep()}
+  if(d.sdt){sdType=d.sdt;sd.rows.forEach(r=>{if(!usedS(r))r.type=sdType});sdKeep();const y=scrollY;render();scrollTo(0,y)}
   if(d.sdrm!==undefined){sd.rows.splice(Number(d.sdrm),1);sdKeep();const y=scrollY;render();scrollTo(0,y)}
   if(d.sdsave)saveDiffs();
   if(d.sdf){sdF=d.sdf;const y=scrollY;render();scrollTo(0,y)}
@@ -707,6 +727,7 @@ async function scan(kind){
 function scanned(kind,code){
   const items=calc(tx).items,it=items.find(i=>i.bar===code)||items.find(i=>i.code===code);
   if(kind==="new")return scanItem(code);
+  if(kind==="sdiff"&&it)return sdScan(code);
   if(kind==="new"||kind==="edit"){const el=$(kind==="new"?"f-bar":"ibar");if(!el)return;el.value=code;
     const other=items.find(i=>i.bar===code&&i.id!==editItem);if(other)alert("الباركود ده متسجل لصنف: "+other.name);return}
   if(!it)return alert("الباركود "+code+" مش متسجل لأي صنف.\nسجّله من «المخزون» ← تعديل ← الباركود.");
@@ -1461,7 +1482,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="7a1e84c8f1",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="fc32f9b745",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
