@@ -89,6 +89,12 @@ details.item{border-top:1px solid var(--line)}details.item[hidden]{display:none}
 .pager{display:grid;grid-template-columns:1fr 1fr 1.2fr 1fr 1fr;gap:6px;align-items:center;margin-bottom:4px}.pager strong{text-align:center;font-variant-numeric:tabular-nums;direction:ltr}.pager button{display:grid;justify-items:center;padding:4px 0;font-size:.8rem}
 .step small{color:var(--mute);display:block}.step td small{display:inline}
 label.check{display:flex;align-items:center;gap:10px;color:var(--ink);font-weight:700}label.check input{width:22px;height:22px;flex:none;accent-color:var(--brand)}.restock{margin:0;border:2px solid var(--gold);border-radius:8px;padding:6px 10px;font-size:.9rem}.restock[hidden]{display:none}
+.scanline{display:flex;align-items:center;justify-content:center;gap:10px;padding:6px}
+.sheetgrid{margin:0 -8px;border:1px solid var(--line);border-radius:8px;overflow:hidden}.gr{display:grid;grid-template-columns:minmax(0,1fr) 44px 54px 62px 28px;border-top:1px solid var(--line);align-items:stretch}
+.gr.head{border:0;background:var(--brand);color:var(--on);font-size:.8rem;font-weight:700;text-align:center}.gr.head span{padding:7px 2px}
+.gr input{border:0;border-inline-start:1px solid var(--line);border-radius:0;padding:10px 4px;text-align:center;font-size:.9rem;min-width:0}.gr input[data-g="name"]{text-align:right;border:0;padding-inline-start:6px}.gr input.wrong{border:2px solid var(--bad);color:var(--bad)}
+.gr .tot{display:grid;place-items:center;border-inline-start:1px solid var(--line);font-weight:700;font-size:.85rem;font-variant-numeric:tabular-nums;overflow:hidden}.gr button{padding:0;border-radius:0;background:transparent;color:var(--bad);border-inline-start:1px solid var(--line)}
+#ask{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:20px}#ask>div{background:var(--card);border:2px solid var(--gold);border-radius:14px;padding:18px;width:100%;max-width:340px;text-align:center}#ask p{margin:0 0 14px;font-weight:700;font-size:1.05rem}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap">
 <div class="wrap"><header id="top"><h1>مبيعات قـصـر الـهـوانـم ⦗99⦘</h1><button type="button" id="menu" aria-label="القايمة" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></header><p id="msg" role="status">بيتم تحميل البيانات…</p><main id="view"></main></div>
@@ -367,7 +373,7 @@ async function replaceInvoice(recs){
 
 /* شريط الفاتورة المفتوحة وجدولها */
 function sheetRender(items){
-  const L=tab==="sale"?cart:tab==="buy"?bcart:tab==="items"?icart:[],bar=$("bar"),box=$("sheet");
+  const L=tab==="sale"?[]:tab==="buy"?bcart:tab==="items"?icart:[],bar=$("bar"),box=$("sheet");
   if(!L.length)sheet=false;
   bar.hidden=!L.length;box.hidden=!sheet;document.body.style.overflow=sheet?"hidden":"";
   if(!L.length)return;
@@ -465,6 +471,7 @@ function scanned(kind,code){
     const other=items.find(i=>i.bar===code&&i.id!==editItem);if(other)alert("الباركود ده متسجل لصنف: "+other.name);return}
   if(!it)return alert("الباركود "+code+" مش متسجل لأي صنف.\nسجّله من «المخزون» ← تعديل ← الباركود.");
   if(kind==="stock"){const el=$("findstock");if(!el)return;el.value=it.bar||it.code;el.dispatchEvent(new Event("input",{bubbles:true}));el.scrollIntoView({block:"center"});return}
+  if(tab==="sale")return scanRow(it);
   const sel=$("f-item");if(!sel)return;
   if($("find"))$("find").value="";if($("findcode"))$("findcode").value="";
   sel.innerHTML=options(items);sel.value=it.id;sel.dispatchEvent(new Event("change",{bubbles:true}));$("f-qty")?.focus();
@@ -664,11 +671,72 @@ function custFields(){
   return `<div class="seg three chips" style="margin:0">${CUST.map(([k,,t])=>`<button type="button" data-cust="${k}" aria-pressed="${!!custOpen[k]}">${t}${cust[k]?" ✓":" +"}</button>`).join("")}</div>`+
   CUST.map(([k,id,,label,type])=>`<label data-box="${k}" ${custOpen[k]?"":"hidden"}>${label}<input id="${id}" type="${type}" value="${esc(cust[k])}"></label>`).join("");
 }
+let grid=[],gridFor=null,asking=false;
+const emptyRow=()=>({name:"",item:"",qty:"",price:""});
+const rowHtml=(r,i,items)=>`<div class="gr" data-r="${i}"><input data-g="name" list="salenames" value="${esc(r.name)}" placeholder="اسم أو كود" autocomplete="off" aria-label="الصنف"><input data-g="qty" value="${esc(r.qty)}" inputmode="decimal" aria-label="الكمية"><input data-g="price" value="${esc(r.price)}" inputmode="decimal" aria-label="السعر"><span class="tot">${r.item&&+r.qty>0?money(r.qty*r.price):""}</span><button type="button" data-grdel="${i}" aria-label="حذف السطر">✕</button></div>`;
+const findItem=(items,text,loose)=>{const q=norm(text);if(!q)return null;
+  const exact=items.find(i=>norm(i.name)===q)||items.find(i=>norm(i.code)===q||i.bar===q);
+  if(exact||!loose)return exact||null;const L=items.filter(i=>norm(i.name).includes(q));return L.length===1?L[0]:null};
+/* السطور الكاملة هي اللي بتتحسب في الفاتورة */
+function syncGrid(){
+  cart=grid.filter(r=>r.item&&Number(r.qty)>0).map(r=>({item:r.item,qty:Number(r.qty),price:r2(Math.max(0,Number(r.price)||0))}));gridFor=cart;draft();
+  const items=calc(tx).items,need={};let msg="";
+  document.querySelectorAll("#gbody .gr").forEach((el,i)=>{const r=grid[i];if(!r)return;const it=items.find(x=>x.id===r.item),q=Number(r.qty)||0;
+    el.querySelector(".tot").textContent=it&&q>0?money(q*(Number(r.price)||0)):"";
+    let over=false,low=false;
+    if(it){need[it.id]=(need[it.id]||0)+q;over=need[it.id]>avail(it);low=r.price!==""&&unitCost(it)>0&&Number(r.price)<unitCost(it)-.005}
+    el.querySelector('[data-g="qty"]').classList.toggle("wrong",over);el.querySelector('[data-g="price"]').classList.toggle("wrong",low);
+    if(over)msg="المتاح من "+it.name+" "+avail(it)+" بس";else if(low&&!msg)msg="✕ سعر "+it.name+" أقل من تكلفته"});
+  const m=$("gmsg");if(m){m.hidden=!msg;m.textContent=msg}
+  preview();
+}
+function rowMatched(i,it){
+  const r=grid[i],el=document.querySelector(`#gbody [data-r="${i}"]`);if(!el)return;
+  r.item=it.id;r.name=it.name;r.price=String(it.price);if(!r.qty)r.qty="1";
+  for(const k of ["name","qty","price"])el.querySelector(`[data-g="${k}"]`).value=r[k];
+  if(i===grid.length-1){grid.push(emptyRow());$("gbody").insertAdjacentHTML("beforeend",rowHtml(grid[i+1],i+1,[]))}
+}
+function gridInput(t,loose){
+  const i=Number(t.closest(".gr").dataset.r),k=t.dataset.g,r=grid[i];if(!r)return;
+  if(k==="name"){
+    r.name=t.value;const it=findItem(calc(tx).items,t.value,loose);
+    if(it){if(r.item!==it.id){r.item="";rowMatched(i,it)}else if(loose){r.name=it.name;t.value=it.name}}
+    else r.item="";
+    t.classList.toggle("wrong",loose&&!!t.value.trim()&&!r.item);
+  }else r[k]=t.value=digits(t.value).replace(/[^0-9.]/g,"");
+  syncGrid();
+}
+document.addEventListener("input",e=>{if(e.target.dataset?.g&&e.target.closest("#gbody")){
+  /* الرقم بيكتمل كود وهو بيتكتب، فمانختارش بالكود إلا بعد ما يخلص */
+  const t=e.target;if(t.dataset.g==="name"&&/^\d+$/.test(digits(t.value))){grid[Number(t.closest(".gr").dataset.r)].name=t.value;return}
+  gridInput(t,false)}});
+document.addEventListener("change",e=>{if(e.target.dataset?.g==="name"&&e.target.closest("#gbody"))gridInput(e.target,true)});
+document.addEventListener("keydown",e=>{const t=e.target;if(e.key!=="Enter"||!t.dataset?.g)return;e.preventDefault();
+  if(t.dataset.g==="name")gridInput(t,true);
+  const all=[...document.querySelectorAll("#gbody input")];all[all.indexOf(t)+1]?.focus()});
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.dataset.grdel===undefined)return;
+  grid.splice(Number(b.dataset.grdel),1);syncGrid();render();preview()});
+function scanRow(it){
+  let i=grid.findIndex(r=>r.item===it.id);
+  if(i>=0)grid[i].qty=String((Number(grid[i].qty)||0)+1);
+  else{i=grid.findIndex(r=>!r.name);if(i<0)i=grid.push(emptyRow())-1;rowMatched(i,it)}
+  syncGrid();render();preview();say("اتضاف "+it.name);
+}
+/* سؤال بنعم أو لا */
+const ask=q=>new Promise(done=>{
+  const box=document.createElement("div");box.id="ask";box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");
+  box.innerHTML=`<div><p>${esc(q)}</p><div class="grid"><button type="button" data-a="1">نعم</button><button type="button" class="alt" data-a="0">لا</button></div></div>`;
+  box.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;box.remove();done(b.dataset.a==="1")});
+  document.body.appendChild(box);
+});
 function saleView(items){
-  const names=Object.fromEntries(items.map(i=>[i.id,i.name]));
-  return invHead("sale")+`<form data-k="sale">${custFields()}${pick(items)}${qtyPrice("سعر القطعة",`value="${items[0].price}"`)}
-  <button type="button" class="alt" id="addline">+ أضف صنف للفاتورة</button>
-  ${totalBar}<button class="save">${isEdit("sale")?"حفظ التعديل":"حفظ الفاتورة"}</button></form>`+lastInvoice();
+  if(gridFor!==cart){grid=cart.map(l=>({name:items.find(i=>i.id===l.item)?.name||"",item:l.item,qty:String(l.qty),price:String(l.price)}));gridFor=cart}
+  if(!grid.length||grid[grid.length-1].name)grid.push(emptyRow());
+  return invHead("sale")+`<form data-k="sale">${custFields()}<button type="button" class="alt scanline" data-scan="pick">${BARS}<span>امسح الباركود</span></button>
+  <div class="sheetgrid"><div class="gr head"><span>الصنف</span><span>الكمية</span><span>السعر</span><span>المجموع</span><span></span></div><div id="gbody">${grid.map((r,i)=>rowHtml(r,i,items)).join("")}</div></div>
+  <datalist id="salenames">${items.map(i=>`<option value="${esc(i.name)}">كود ${esc(i.code)} · متاح ${avail(i)}</option>`).join("")}</datalist>
+  <p id="gmsg" class="lossmsg" role="alert" hidden></p>
+  ${totalBar}<button class="save">${isEdit("sale")?"حفظ التعديل":"حفظ الفاتورة"}</button></form>`;
 }
 /* يقرا السطر المكتوب دلوقتي ويضيفه للفاتورة */
 function takeLine(){
@@ -681,14 +749,28 @@ function takeLine(){
   cart.push({item:it.id,qty,price:r2(Number(price))});draft();return true;
 }
 async function saveInvoice(){
-  if($("f-qty").value!==""){if(!takeLine())return;$("f-qty").value=""}
-  if(!cart.length)return say("ضيف صنف للفاتورة الأول");
+  if(asking)return;
+  for(const r of grid){
+    if(!r.name.trim()&&!r.item)continue;
+    if(!r.item)return say("الصنف «"+r.name+"» مش موجود. اختاره من القايمة");
+    if(!(Number(r.qty)>0))return say("اكتب كمية "+r.name);
+    if(r.price===""||!(Number(r.price)>=0))return say("اكتب سعر "+r.name);
+  }
+  if(!cart.length)return say("اكتب صنف في الفاتورة الأول");
   const items=calc(tx).items,need={};
   for(const l of cart){need[l.item]=(need[l.item]||0)+l.qty;const it=items.find(i=>i.id===l.item);
     if(!it||need[l.item]>avail(it))return say("الكمية المتاحة اتغيرت، راجع الفاتورة")}
   const ed=isEdit("sale"),no=ed?editing.no:nextNo("sale"),inv=ed?editing.inv:newId(),name=cust.name.trim(),total=cartSum();
   const phone=cust.phone,recs=cart.map(l=>({k:"sale",item:l.item,qty:l.qty,total:r2(l.qty*l.price),note:cust.note.trim(),inv,no,cust:name,phone}));
-  if(await (ed?replaceInvoice(recs):addMany(recs,"تم حفظ الفاتورة ✓"))){if(ed)endEdit();else{cart=[];cust={name:"",phone:"",note:""}}receipt=makeReceipt(inv);custOpen={};draft();render();preview();$("invcard")?.scrollIntoView()}
+  asking=true;
+  try{
+    document.activeElement?.blur();
+    if(!await ask("هل أنت متأكد من حفظ الفاتورة بمبلغ "+money(total)+" ج.م؟"))return;
+    if(!await (ed?replaceInvoice(recs):addMany(recs,"تم حفظ الفاتورة ✓")))return;
+    if(ed)endEdit();else{cart=[];cust={name:"",phone:"",note:""}}
+    custOpen={};receipt=null;draft();render();preview();scrollTo(0,0);
+    if(await ask("اتحفظت ✓ عاوز الفاتورة بالتنسيق؟")){receipt=makeReceipt(inv);render();preview();$("inv").scrollTop=0}
+  }finally{asking=false}
 }
 /* استرجاع نسخة: يضيف الناقص بس ومبيمسحش حاجة */
 const KINDS=["item","buy","sale","cost","capital","party","give","take","kcash","debt","pay","adj","sret","bret"];
@@ -792,7 +874,7 @@ function render(){
   $("view").innerHTML=h;
   sheetRender(items);
   /* من السجل الفاتورة بتتفتح فوق الصفحة من غير ما تنقلك */
-  const over=$("inv");over.hidden=!((tab==="log"||tab==="sales")&&receipt);over.innerHTML=over.hidden?"":`<div><p><button type="button" data-newinv="1">→ رجوع ${tab==="log"?"للسجل":"للمبيعات"}</button></p>${lastInvoice()}</div>`;
+  const over=$("inv");over.hidden=!((tab==="log"||tab==="sales"||tab==="sale")&&receipt);over.innerHTML=over.hidden?"":`<div><p><button type="button" data-newinv="1">→ رجوع ${tab==="log"?"للسجل":tab==="sale"?"للبيع":"للمبيعات"}</button></p>${lastInvoice()}</div>`;
   if(!over.hidden)document.body.style.overflow="hidden";
   if(tab==="est")estCalc();
   if(tab==="tr")trCalc();
@@ -802,7 +884,7 @@ function showMenu(open){$("drawer").hidden=!open;$("menu").setAttribute("aria-ex
 document.addEventListener("click",e=>{if(e.target.id==="drawer")showMenu(false);if(e.target.id==="invimg")zoomInvoice()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")showMenu(false)});
 function preview(){const f=document.querySelector('form[data-k="sale"],form[data-k="buy"]');if(!f)return;
-  $("total").innerHTML="<span>الإجمالي</span><b>"+money((f.dataset.k==="sale"?cartSum():bsum())+(+f.qty.value||0)*(+f.price.value||0)+(+(f.freight?.value)||0))+" <small>ج.م</small></b>"}
+  $("total").innerHTML="<span>الإجمالي</span><b>"+money((f.dataset.k==="sale"?cartSum():bsum())+(+f.qty?.value||0)*(+f.price?.value||0)+(+(f.freight?.value)||0))+" <small>ج.م</small></b>"}
 
 document.addEventListener("input",e=>{
   if(e.target.id==="find"||e.target.id==="findcode"){const byCode=e.target.id==="findcode",q=norm(e.target.value),sel=$("f-item"),old=sel.value;
@@ -813,7 +895,7 @@ document.addEventListener("input",e=>{
     const now=list.find(i=>i.id===sel.value);if(now&&sel.value!==old&&priced())$("f-price").value=now.price;preview()}
   if(e.target.id==="findstock"){const q=norm(e.target.value);document.querySelectorAll("[data-n]").forEach(el=>el.hidden=!el.dataset.n.includes(q))}
 });
-document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches('#findcode,#find,#findstock,form[data-k="sale"] input,form[data-k="buy"] input,form[data-k="item"] input,form[data-k="ret"] input')){e.preventDefault();e.target.blur()}});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.target.dataset.g&&e.target.matches('#findcode,#find,#findstock,form[data-k="sale"] input,form[data-k="buy"] input,form[data-k="item"] input,form[data-k="ret"] input')){e.preventDefault();e.target.blur()}});
 document.addEventListener("input",e=>{const k={cname:"name",cphone:"phone",cnote:"note"}[e.target.id];if(k){cust[k]=e.target.value;draft();const t=document.querySelector(`[data-cust="${k}"]`);if(t)t.textContent=CUST.find(c=>c[0]===k)[2]+(cust[k]?" ✓":" +")}
   if(e.target.id==="bname"){bsup.name=e.target.value;draft()}
   if(e.target.id==="f-freight"){bsup.freight=e.target.value;draft()}
@@ -1121,7 +1203,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="b232865e9a",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="ed70e3a35e",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
