@@ -348,7 +348,7 @@ function report(s,items,all){
 
 /* الأكثر مبيعاً */
 const BP=[["d","اليوم"],["y","أمس"],["w","الأسبوع ده"],["lw","الأسبوع اللي فات"],["m","الشهر ده"],["p","الشهر اللي فات"],["day","يوم معين"],["mon","شهر معين"],["r","من - إلى"],["a","كل المدة"]];
-let bp="m",bsort="q",bday=null,bmon=null,bfrom=null,bto=null,bq="",brows="";
+let bp="d",bsort="q",bday=null,bmon=null,bfrom=null,bto=null,bq="",brows="";
 const span=(a,b)=>Math.round((new Date(b+"T12:00:00Z")-new Date(a+"T12:00:00Z"))/864e5);
 const monthEnd=m=>{const [y,n]=m.split("-").map(Number);return m+"-"+String(new Date(Date.UTC(y,n,0)).getUTCDate()).padStart(2,"0")};
 const prevMonth=m=>shift(m+"-01",-1).slice(0,7);
@@ -1093,7 +1093,7 @@ document.addEventListener("click",async e=>{
   if(b.dataset.remind){const p=calc(tx).parties.find(p=>p.id===b.dataset.remind),a=$("dump");
     a.value=p.net>0?`أهلاً ${p.name}، المتبقي على حضرتك لـ${SHOP.name} هو ${money(p.net)} ج.م. شكراً لتعاملك معنا.`:`أهلاً ${p.name}، رصيد الحساب بينا ${money(Math.abs(p.net))} ج.م.`;
     try{await navigator.clipboard.writeText(a.value);say("اتنسخت. الصقها في الواتساب")}catch(_){a.hidden=false;a.select();say("انسخ النص يدوي")}}
-  if(b.dataset.tab){showMenu(false);retBuy=repFolder=false;repOpen="d";cashShow=capOpen=false;sheet=false;receipt=null;editItem=null;who=null;costView=null;stockF="all";salesR="all";salesI=salesFrom=salesTo=null;tab=b.dataset.tab;say("");render();preview();scrollTo(0,0)}
+  if(b.dataset.tab){showMenu(false);retBuy=repFolder=false;repOpen="d";cashShow=capOpen=false;sheet=false;receipt=null;editItem=null;who=null;costView=null;bp="d";stockF="all";salesR="all";salesI=salesFrom=salesTo=null;tab=b.dataset.tab;say("");render();preview();scrollTo(0,0)}
   if(b.dataset.void){
     if(b.textContent!=="متأكد؟"){b.textContent="متأكد؟";return}
     const key=Object.keys(months).find(k=>months[k].some(t=>t.id===b.dataset.void));
@@ -1337,7 +1337,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="f0c803b5d0",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="84c1d3738c",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
