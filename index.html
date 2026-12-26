@@ -103,7 +103,6 @@ label.check{display:flex;align-items:center;gap:10px;color:var(--ink);font-weigh
 .i2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.gr input.whole{background:rgba(176,137,46,.22)}
 .bchips{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}.bchips button{background:var(--card);color:var(--ink);border:1px solid var(--line);padding:8px 2px;font-size:.85rem}.bchips button[aria-pressed="true"]{background:var(--brand);color:var(--on)}
 .bi{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}.bi>i{font-style:normal;font-weight:700;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line);background:var(--card)}.bi.top>i{background:var(--gold);border-color:var(--gold);color:#fff}.bi .bt{display:flex;justify-content:space-between;gap:8px;font-weight:700}.bi .bar1{height:7px;border-radius:4px;background:var(--line);margin:5px 0;overflow:hidden}.bi .bar1 span{display:block;height:100%;background:var(--brand)}.bi small{display:block;color:var(--mute)}.up{color:var(--brand);font-weight:700}.down{color:var(--bad);font-weight:700}
-.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tiles .tile{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 6px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-top:4px solid var(--gold);border-radius:14px;box-shadow:0 2px 8px rgba(0,0,0,.07)}.tile .tt{font-weight:700;font-size:1rem}.tile small{color:var(--mute);font-weight:400;font-size:.74rem}.tile b{font-size:1.3rem;color:var(--brand);font-variant-numeric:tabular-nums;display:inline}.tile b i{font-style:normal;font-size:.7rem}.tile.has{border-top-color:var(--brand)}.tiles .tile.wide{grid-column:1/-1;background:var(--brand);border-color:var(--brand);color:var(--on)}.tile.wide small,.tile.wide b{color:var(--on)}.tile.wide b{font-size:1.6rem}
 .inote{margin:0;font-size:.8rem;color:var(--mute)}.inote.bad{color:var(--bad);font-weight:700}.inote[hidden],.iline:empty{display:none}.iline{margin:0;font-weight:700;text-align:left}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap">
@@ -353,16 +352,16 @@ const span=(a,b)=>Math.round((new Date(b+"T12:00:00Z")-new Date(a+"T12:00:00Z"))
 const monthEnd=m=>{const [y,n]=m.split("-").map(Number);return m+"-"+String(new Date(Date.UTC(y,n,0)).getUTCDate()).padStart(2,"0")};
 const prevMonth=m=>shift(m+"-01",-1).slice(0,7);
 /* المدة المختارة والمدة اللي قبلها للمقارنة */
-function bestRange(days){
+function bestRange(days,bp_=bp,d_=bday,m_=bmon,a_=bfrom,b_=bto){
   const t=today(),wk=shift(t,-((new Date(t+"T12:00:00Z").getUTCDay()+1)%7)),m=t.slice(0,7);
-  if(bp==="d")return [t,t,shift(t,-1),shift(t,-1)];
-  if(bp==="y"){const y=shift(t,-1);return [y,y,shift(y,-1),shift(y,-1)]}
-  if(bp==="day"){const d=bday||t;return [d,d,shift(d,-1),shift(d,-1)]}
-  if(bp==="w")return [wk,t,shift(wk,-7),shift(t,-7)];
-  if(bp==="lw")return [shift(wk,-7),shift(wk,-1),shift(wk,-14),shift(wk,-8)];
-  if(bp==="m"){const q=prevMonth(m),end=shift(q+"-01",span(m+"-01",t));return [m+"-01",t,q+"-01",end>monthEnd(q)?monthEnd(q):end]}
-  if(bp==="p"||bp==="mon"){const x=bp==="p"?prevMonth(m):(bmon||m),q=prevMonth(x);return [x+"-01",monthEnd(x),q+"-01",monthEnd(q)]}
-  if(bp==="r"){const a=bfrom||m+"-01",b=bto||t,n=span(a,b);return [a,b,shift(a,-n-1),shift(a,-1)]}
+  if(bp_==="d")return [t,t,shift(t,-1),shift(t,-1)];
+  if(bp_==="y"){const y=shift(t,-1);return [y,y,shift(y,-1),shift(y,-1)]}
+  if(bp_==="day"){const d=d_||t;return [d,d,shift(d,-1),shift(d,-1)]}
+  if(bp_==="w")return [wk,t,shift(wk,-7),shift(t,-7)];
+  if(bp_==="lw")return [shift(wk,-7),shift(wk,-1),shift(wk,-14),shift(wk,-8)];
+  if(bp_==="m"){const q=prevMonth(m),end=shift(q+"-01",span(m+"-01",t));return [m+"-01",t,q+"-01",end>monthEnd(q)?monthEnd(q):end]}
+  if(bp_==="p"||bp_==="mon"){const x=bp_==="p"?prevMonth(m):(m_||m),q=prevMonth(x);return [x+"-01",monthEnd(x),q+"-01",monthEnd(q)]}
+  if(bp_==="r"){const a=a_||m+"-01",b=b_||t,n=span(a,b);return [a,b,shift(a,-n-1),shift(a,-1)]}
   return [days[0]||t,days[days.length-1]||t,null,null];
 }
 function soldIn(s,from,to){const o={};if(from)for(const [d,y] of Object.entries(s.days)){if(d<from||d>to)continue;
@@ -599,43 +598,30 @@ const costTypes=()=>[...new Set([...COSTS,...tx.filter(t=>t.k==="cost"&&!t.void&
 /* «أخرى» بتحول نفس الخانة لخانة كتابة */
 function typeOwn(on){const box=$("otherbox");if(!box)return;box.hidden=!on;$("notebox").hidden=on;if(on)$("f-other").focus();else{$("f-note").selectedIndex=0;$("f-other").value=""}}
 document.addEventListener("change",e=>{if(e.target.id==="f-note"&&e.target.value==="أخرى")typeOwn(true)});
-let costView=null;
-const COSTV=[["today","اليوم"],["yest","أمس"],["tweek","الأسبوع ده"],["week","الأسبوع الماضي"],["tmonth","الشهر ده"],["month","الشهر الماضي"],["all","الكل"]];
-function costRange(k){
-  const t=today();
-  if(k==="today")return [t,t];
-  if(k==="yest"){const y=shift(t,-1);return [y,y]}
-  const sat0=shift(t,-((new Date(t+"T12:00:00Z").getUTCDay()+1)%7));
-  if(k==="tweek")return [sat0,t];
-  if(k==="tmonth")return [t.slice(0,7)+"-01",t];
-  if(k==="week"){const sat=shift(t,-((new Date(t+"T12:00:00Z").getUTCDay()+1)%7));return [shift(sat,-7),shift(sat,-1)]}
-  if(k==="month"){const end=shift(t.slice(0,7)+"-01",-1);return [end.slice(0,7)+"-01",end]}
-  return ["0000-00-00","9999-99-99"];
-}
-const costRows=k=>{const [a,b]=costRange(k);return tx.filter(t=>t.k==="cost"&&!t.void&&t.d>=a&&t.d<=b)};
+let costView=null,cday=null,cmon=null,cfrom=null,cto=null;
 const sumT=L=>L.reduce((a,t)=>a+t.total,0);
 const dateName=(d,o)=>new Date(d+"T12:00:00Z").toLocaleDateString("ar-EG",{timeZone:"UTC",...o});
 function costForm(){
-  return `<h2>مصروف</h2><form data-k="cost"><label id="notebox">النوع<select name="note" id="f-note">${costTypes().map(x=>`<option>${esc(x)}</option>`).join("")}<option value="أخرى">أخرى (اكتب نوع جديد)</option></select></label><div id="otherbox" class="own" hidden><label>اكتب نوع المصروف<input id="f-other" name="other" maxlength="40" autocomplete="off"></label><button type="button" class="alt" data-unother="1" aria-label="رجوع للقايمة">✕</button></div>${field("total","المبلغ","number","required")}<button>حفظ المصروف</button></form><h2>المصروفات</h2>`+
-    `<div class="tiles">${COSTV.map(([k,t])=>{const L=costRows(k),sum=sumT(L);return `<button type="button" class="tile${k==="all"?" wide":""}${sum>0?" has":""}" data-costv="${k}"><span class="tt">${t}</span><small>${costWhen(k)}</small><b>${money(sum)} <i>ج.م</i></b><small>${L.length?L.length+" مصروف":"مفيش مصروفات"}</small></button>`}).join("")}</div>`;
+  return `<h2>مصروف</h2><form data-k="cost"><label id="notebox">النوع<select name="note" id="f-note">${costTypes().map(x=>`<option>${esc(x)}</option>`).join("")}<option value="أخرى">أخرى (اكتب نوع جديد)</option></select></label><div id="otherbox" class="own" hidden><label>اكتب نوع المصروف<input id="f-other" name="other" maxlength="40" autocomplete="off"></label><button type="button" class="alt" data-unother="1" aria-label="رجوع للقايمة">✕</button></div>${field("total","المبلغ","number","required")}<button>حفظ المصروف</button></form><h2>المصروفات</h2>`+costList();
 }
-const costWhen=k=>{if(k==="all")return "من أول يوم";const [a,b]=costRange(k),f=d=>dateName(d,{day:"numeric",month:"short"});
-  return k==="tmonth"||k==="month"?dateName(a,{month:"long",year:"numeric"}):a===b?dateName(a,{weekday:"long",day:"numeric",month:"short"}):f(a)+" - "+f(b)};
-function costPage(k){
-  const L=costRows(k),name=COSTV.find(x=>x[0]===k)[1],days=[...new Set(L.map(t=>t.d))].sort().reverse();
-  let month="",h=`<p><button type="button" class="alt" data-costv="">→ رجوع للمصروف</button></p><div class="bchips">${COSTV.map(([x,t])=>`<button type="button" data-costv="${x}" aria-pressed="${x===k}">${t}</button>`).join("")}</div><h2>مصروفات: ${name}</h2><div class="step"><h3>الإجمالي: ${money(sumT(L))} ج.م</h3></div>`;
-  for(const d of days){
-    const m=d.slice(0,7),list=L.filter(t=>t.d===d).reverse();
-    if(k==="all"&&m!==month){month=m;h+=`<h2 class="mon">${dateName(d,{month:"long",year:"numeric"})} · ${money(sumT(L.filter(t=>t.d.startsWith(m))))} ج.م</h2>`}
-    h+=`<h3 class="day">${dateName(d,{weekday:"long",day:"numeric",month:"long"})} · ${money(sumT(list))} ج.م</h3>`+list.map(t=>`<div class="row"><div>${esc(t.note||"مصروف")}</div><b>${money(t.total)}</b><button data-void="${esc(t.id)}">حذف</button></div>`).join("");
-  }
+function costList(){
+  const k=costView||"m",all=tx.filter(t=>t.k==="cost"&&!t.void),[from,to]=bestRange(all.map(t=>t.d).sort(),k,cday,cmon,cfrom,cto),L=all.filter(t=>t.d>=from&&t.d<=to),days=[...new Set(L.map(t=>t.d))].sort().reverse();
+  const types={};L.forEach(t=>{const n=t.note||"مصروف";types[n]=(types[n]||0)+t.total});const top=Object.entries(types).sort((a,b)=>b[1]-a[1]);
+  const pick=k==="day"?date("cday","اليوم",from):k==="mon"?`<label>الشهر<input id="cmon" type="month" value="${from.slice(0,7)}"></label>`:k==="r"?`<div class="grid">${date("cfrom","من",from)}${date("cto","إلى",to)}</div>`:"";
+  let h=`<div class="bchips">${BP.map(([x,t])=>`<button type="button" data-cp="${x}" aria-pressed="${x===k}">${t}</button>`).join("")}</div>${pick}<p><small>${from>to?"تاريخ البداية بعد تاريخ النهاية":from===to?from:"من "+from+" لحد "+to}</small></p>
+  <div class="sum"><span><small>عدد</small>${L.length}</span><span><small>أنواع</small>${top.length}</span><span><small>الإجمالي</small>${money(sumT(L))}</span></div>`;
+  h+=top.map(([n,v])=>`<div class="row"><div>${esc(n)}</div><b>${money(v)}</b></div>`).join("");
+  for(const d of days){const list=L.filter(t=>t.d===d).reverse();
+    h+=`<h3 class="day">${dateName(d,{weekday:"long",day:"numeric",month:"long"})} · ${money(sumT(list))} ج.م</h3>`+list.map(t=>`<div class="row"><div>${esc(t.note||"مصروف")}</div><b>${money(t.total)}</b><button data-void="${esc(t.id)}">حذف</button></div>`).join("")}
   return h+(L.length?"":"<p>مفيش مصروفات في المدة دي.</p>");
 }
 document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
   if(b.dataset.unother)typeOwn(false);
-  if(b.dataset.costv!==undefined){costView=b.dataset.costv||null;say("");render();scrollTo(0,0)}
+  if(b.dataset.cp){costView=b.dataset.cp;say("");const y=scrollY;render();scrollTo(0,y)}
 });
+document.addEventListener("change",e=>{const id=e.target.id,v=e.target.value||null;if(!["cday","cmon","cfrom","cto"].includes(id))return;
+  if(id==="cday")cday=v;if(id==="cmon")cmon=v;if(id==="cfrom")cfrom=v;if(id==="cto")cto=v;const y=scrollY;render();scrollTo(0,y)});
 const itemByName=name=>calc(tx).items.find(i=>norm(i.name)===norm(name));
 async function saveItems(){
   if(asking)return;
@@ -984,7 +970,7 @@ function render(){
   if(tab==="store")h=stockView(items);
   if(tab==="sales")h=salesView(all);
   if(tab==="best")h=bestView(s,all);
-  if(tab==="cost")h=costView?costPage(costView):costForm();
+  if(tab==="cost")h=costForm();
   if(tab==="log"){
     const names=Object.fromEntries(all.map(i=>[i.id,full(i)])),label={sale:"بيع",buy:"شراء",cost:"مصروف",capital:"رأس مال",item:"صنف",pay:"دفعة",debt:"دين سابق",give:"أعطيت",take:"أخذت",kcash:"كاش الكناش",adj:"تعديل كمية",open:"رصيد أول",recost:"تعديل تكلفة",sret:"مرتجع من زبون",bret:"مرتجع لمورد"},pn=Object.fromEntries(parties.map(p=>[p.id,p.name]));
     h=`<h2>آخر الحركات</h2>`+([...tx].reverse().filter(t=>t.k!=="item"&&t.k!=="party").slice(0,150).map(t=>`<div class="row ${t.void?"void":""}"><div>${label[t.k]} ${esc(names[t.item]||pn[t.party]||t.note||"")} ${t.k==="adj"?"من "+t.from+" إلى "+t.to:t.qty?"× "+t.qty:""}<small>${esc(t.d)}${t.k==="adj"?"":" · "+money(t.k==="recost"?t.cost:t.total)+" ج.م"} ${t.no?"· فاتورة "+t.no:""} ${t.cust?"· "+esc(t.cust):""} ${t.item&&t.note?"· "+esc(t.note):""} ${t.item&&t.party?"· "+esc(pn[t.party]||""):""} ${t.paid!==undefined&&t.paid<t.total?"· آجل "+money(t.total-t.paid):""}</small></div>${t.void?"":`${t.k==="sale"?`<button class="open" data-showinv="${esc(t.inv||t.id)}">فاتورة</button>`:""}${t.k==="sale"?`<button class="open" data-editinv="${esc(t.inv||t.id)}" data-kind="${t.k}">تعديل</button>`:""}<button data-void="${esc(t.id)}">إلغاء</button>`}</div>`).join("")||"<p>لسه مفيش حركات.</p>")+
@@ -1327,7 +1313,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="8cb3c5e15a",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="04e25e8bf9",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
