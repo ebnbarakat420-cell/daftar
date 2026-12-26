@@ -610,15 +610,14 @@ function render(){
   if(tab==="home"){
     const low=items.filter(i=>i.q<=i.min);
     h=`<div class="grid"><button type="button" class="stat hero peek" id="peek" aria-pressed="${cashShow}"><small>الخزينة · ${cashShow?"دوس للإخفاء":"دوس للإظهار"}</small><b>${cashShow?money(s.cash)+" ج.م":"••••••"}</b></button>${stat("مبيعات الشهر",money(s.msales))}${stat("مجمل ربح الشهر",money(s.mprofit))}${stat("مصروفات الشهر",money(s.exp))}${stat("صافي ربح الشهر",money(s.mprofit-s.exp))}${stat("بضاعة بالتكلفة",money(stock))}${stat("ليك (الكناش)",money(owed(parties,1)))}${stat("عليك (الكناش)",money(owed(parties,-1)))}</div>`;
-    if(!items.length)h+=`<p>ابدأ من تحت: سجّل رأس المال هنا، وضيف أول صنف من «الأصناف»، وبعدها «شراء» ثم «بيع».</p>`;
+    if(!items.length)h+=`<p>ابدأ من تحت: سجّل رأس المال من «رأس المال» في القايمة ⋮، وضيف أول صنف من «الأصناف»، وبعدها «شراء» ثم «بيع».</p>`;
     if(low.length)h+=`<h2>أصناف قربت تخلص</h2>`+low.map(i=>`<div class="row"><div>${esc(full(i))}</div><b class="low">${i.q}</b></div>`).join("");
-    h+=`<h2>تسجيل رأس مال</h2><form data-k="capital">${field("total","المبلغ","number","required")}<div class="grid"><button>+ إضافة</button><button type="button" class="alt" id="takecap">− تنقيص</button></div></form>`;
   }
   if(tab==="rep")h=`<h2>التقارير</h2><div class="seg three">${PERIODS.map(([k,t])=>`<button type="button" data-rep="${k}" aria-pressed="${repOpen===k}">${t}</button>`).join("")}</div>`+report(s,items,all);
   if(tab==="cap"){
     const caps=tx.filter(t=>t.k==="capital"&&!t.void).reverse();
-    h=`<div class="step"><h3>إجمالي رأس المال: ${money(s.capital)} ج.م</h3></div><h2>سجل التسجيلات</h2>`+
-    (caps.map(t=>`<div class="row"><div>${t.total<0?"تنقيص":"إضافة"}<small>${esc(t.d)}${t.tm?" · "+esc(t.tm):""}</small></div><b class="${t.total<0?"low":"good"}">${money(Math.abs(t.total))}</b><button data-void="${esc(t.id)}">حذف</button></div>`).join("")||"<p>لسه مفيش تسجيلات. سجّل المبلغ من «الملخص».</p>");
+    h=`<h2>تسجيل رأس مال</h2><form data-k="capital">${field("total","المبلغ","number","required")}<div class="grid"><button>+ إضافة</button><button type="button" class="alt" id="takecap">− تنقيص</button></div></form><div class="step"><h3>إجمالي رأس المال: ${money(s.capital)} ج.م</h3></div><h2>سجل التسجيلات</h2>`+
+    (caps.map(t=>`<div class="row"><div>${t.total<0?"تنقيص":"إضافة"}<small>${esc(t.d)}${t.tm?" · "+esc(t.tm):""}</small></div><b class="${t.total<0?"low":"good"}">${money(Math.abs(t.total))}</b><button data-void="${esc(t.id)}">حذف</button></div>`).join("")||"<p>لسه مفيش تسجيلات. سجّل أول مبلغ من فوق.</p>");
   }
   if(tab==="sale"||tab==="buy"){
     if(!items.length)h=`<p>ضيف صنف الأول من «الأصناف».</p>`;
@@ -966,7 +965,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="0b905b9145",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="be12c2cba1",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
