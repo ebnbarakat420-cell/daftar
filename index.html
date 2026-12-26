@@ -777,7 +777,7 @@ document.addEventListener("click",async e=>{
 
 let SHOP={name:"مبيعات قـصـر الـهـوانـم ⦗99⦘",activity:"",phone:""};
 </script>
-<style>.pw{display:flex;gap:8px;align-items:end}.pw label{flex:1;min-width:0}.pw button{width:48px;height:46px;flex:none;padding:0;display:grid;place-items:center;background:var(--card);color:var(--ink);border:1px solid var(--line)}#top h1,#auth h1,nav strong{font-family:Amiri,"Noto Naskh Arabic",serif;font-weight:700;line-height:1.8;min-width:0}#auth h1{text-align:center;font-size:1.6rem}#auth,#acc{position:fixed;inset:0;background:var(--bg);z-index:25;overflow:auto;padding:calc(24px + env(safe-area-inset-top,0px)) 16px 24px}#auth>div,#acc>div{max-width:420px;margin:auto}#a-msg{color:var(--bad);font-weight:700;min-height:1.6em}#extras{display:flex;flex-direction:column;gap:4px;border-top:2px solid var(--gold);padding-top:6px;margin-top:6px}</style>
+<style>.pw{display:flex;gap:8px;align-items:end}.pw label{flex:1;min-width:0}.pw button{width:48px;height:46px;flex:none;padding:0;display:grid;place-items:center;background:var(--card);color:var(--ink);border:1px solid var(--line)}#top h1,#auth h1,nav strong{font-family:Amiri,"Noto Naskh Arabic",serif;font-weight:700;line-height:1.8;min-width:0}#auth h1{text-align:center;font-size:1.6rem}#auth,#acc{position:fixed;inset:0;background:var(--bg);z-index:25;overflow:auto;padding:calc(24px + env(safe-area-inset-top,0px)) 16px 24px}#auth>div,#acc>div{max-width:420px;margin:auto}#a-msg,#p-msg{color:var(--bad);font-weight:700;min-height:1.6em}#a-msg.ok,#p-msg.ok{color:#14533c}@media (prefers-color-scheme:dark){#a-msg.ok,#p-msg.ok{color:#7fd1a8}}#extras{display:flex;flex-direction:column;gap:4px;border-top:2px solid var(--gold);padding-top:6px;margin-top:6px}</style>
 <div id="auth"></div><div id="acc" hidden></div>
 <script type="module">
 /* الحسابات والحفظ على Firebase (نسخة اللينك) */
@@ -793,7 +793,11 @@ const pw=(id,label,auto)=>`<div class="pw"><label>${label}<input id="${id}" type
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 
-const AR={"auth/invalid-credential":"الإيميل أو الرقم السري غلط","auth/invalid-email":"الإيميل مكتوب غلط","auth/email-already-in-use":"الإيميل ده عنده حساب. دوس «دخول»","auth/weak-password":"الرقم السري لازم 6 حروف أو أرقام على الأقل","auth/password-does-not-meet-requirements":"الرقم السري ضعيف، طوّله","auth/too-many-requests":"محاولات كتير. استنى شوية وجرّب تاني","auth/network-request-failed":"مفيش نت","auth/user-disabled":"الحساب ده موقوف"};
+const PHONE_AT="@phone.qasr-daftar.firebaseapp.com";
+const phoneNum=v=>{let n=digits(String(v)).replace(/[\s()+-]/g,"");if(!/^\d{8,15}$/.test(n))return "";n=n.replace(/^00/,"");if(/^201\d{9}$/.test(n))n="0"+n.slice(2);else if(/^9665\d{8}$/.test(n))n="0"+n.slice(3);return n};
+const loginId=v=>{v=String(v).trim();if(v.includes("@"))return v;const n=phoneNum(v);return n?"m"+n+PHONE_AT:""};
+const shownId=m=>String(m||"").endsWith(PHONE_AT)?m.slice(1,-PHONE_AT.length):String(m||"");
+const AR={"auth/invalid-credential":"الإيميل/الموبايل أو الرقم السري غلط","auth/invalid-email":"الإيميل مكتوب غلط","auth/email-already-in-use":"الإيميل أو الموبايل ده عنده حساب. دوس «دخول»","auth/weak-password":"الرقم السري لازم 6 حروف أو أرقام على الأقل","auth/password-does-not-meet-requirements":"الرقم السري ضعيف، طوّله","auth/too-many-requests":"محاولات كتير. استنى شوية وجرّب تاني","auth/network-request-failed":"مفيش نت","auth/user-disabled":"الحساب ده موقوف"};
 const why=e=>AR[e?.code]||"حصل خطأ ("+(e?.code||"غير معروف")+")";
 
 function gateView(note=""){
@@ -802,7 +806,8 @@ function gateView(note=""){
   <div class="seg"><button type="button" data-mode="in" aria-pressed="${!up}">دخول</button><button type="button" data-mode="up" aria-pressed="${up}">حساب جديد</button></div>
   <form id="authf" novalidate>
   ${up?'<label>اسم المحل<input id="a-shop" autocomplete="organization"></label><label>تليفون المحل (اختياري)<input id="a-phone" type="tel" autocomplete="tel"></label>':""}
-  <label>الإيميل<input id="a-mail" type="email" autocomplete="username" dir="ltr"></label>
+  <label>الإيميل أو رقم الموبايل<input id="a-mail" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr"></label>
+  ${up?'<p><small>الأفضل تسجل بالإيميل، عشان لو نسيت الرقم السري تقدر ترجعه. حساب الموبايل مالوش استرجاع.</small></p>':""}
   ${pw("a-pass","الرقم السري",up?"new-password":"current-password")}
   ${up?pw("a-pass2","اكتب الرقم السري تاني","new-password"):""}
   <button type="button" id="a-go">${up?"إنشاء الحساب":"دخول"}</button>
@@ -812,7 +817,7 @@ function gateView(note=""){
   <p><button type="button" class="alt" id="a-install">تثبيت البرنامج على الشاشة</button></p></div>`;
   gate.hidden=false;say("");
 }
-const note=t=>{const m=$("a-msg");if(m)m.textContent=t;else say(t)};
+const note=(t,ok)=>{const m=$("a-msg");if(m){m.textContent=t;m.classList.toggle("ok",!!ok)}else say(t)};
 async function install(){
   if(matchMedia("(display-mode: standalone)").matches)return note("البرنامج متثبت خلاص ✓");
   if(installEvt){installEvt.prompt();await installEvt.userChoice.catch(()=>{});installEvt=null;return}
@@ -876,18 +881,21 @@ gate.addEventListener("click",async e=>{
   if(b.id==="a-install")await install();
   if(b.dataset.eye){const i=$(b.dataset.eye),show=i.type==="password";i.type=show?"text":"password";b.innerHTML=EYE(show);b.setAttribute("aria-label",show?"إخفاء الرقم السري":"إظهار الرقم السري")}
   if(b.id==="a-go"&&e.isTrusted)await enter();
-  if(b.id==="a-forgot"){const mail=$("a-mail").value.trim();if(!mail)return note("اكتب الإيميل فوق الأول");
-    try{await A.sendPasswordResetEmail(auth,mail);note("لو الإيميل ده عليه حساب، هيوصله لينك تغيير الرقم السري. بص في Spam كمان.")}catch(x){note(why(x))}}
+  if(b.id==="a-forgot"){const v=$("a-mail").value.trim();if(!v)return note("اكتب الإيميل فوق الأول");
+    if(!v.includes("@"))return note("حساب الموبايل مالوش استرجاع بالرسايل. لو مسجل بإيميل، اكتب الإيميل.");
+    note("لحظة…",true);
+    try{await A.sendPasswordResetEmail(auth,v);note("✓ بعتنا الطلب. افتح إيميلك ودوس على اللينك واكتب رقم سري جديد. لو مش لاقيه بص في «الرسائل غير المرغوب فيها» (Spam).",true)}catch(x){note(why(x))}}
 });
 gate.addEventListener("submit",e=>e.preventDefault());
 async function enter(){
-  const up=mode==="up",mail=$("a-mail").value.trim(),pass=$("a-pass").value,go=$("a-go");
+  const up=mode==="up",typed=$("a-mail").value.trim(),mail=loginId(typed),pass=$("a-pass").value,go=$("a-go");
   const shop=up?$("a-shop").value.trim():"",phone=up?$("a-phone").value.trim():"";
   if(up&&!shop)return note("اكتب اسم المحل");
-  if(!mail||!pass)return note("اكتب الإيميل والرقم السري");
+  if(!typed||!pass)return note("اكتب الإيميل أو الموبايل، والرقم السري");
+  if(!mail)return note("رقم الموبايل مكتوب غلط");
   if(up&&pass.length<6)return note(AR["auth/weak-password"]);
   if(up&&pass!==$("a-pass2").value)return note("الرقمين السريين مش زي بعض");
-  go.disabled=true;note("لحظة…");
+  go.disabled=true;note("لحظة…",true);
   try{
     if(up){const c=await A.createUserWithEmailAndPassword(auth,mail,pass);
       F.setDoc(F.doc(fdb,"users",c.user.uid,"meta","shop"),{name:shop,activity:"",phone}).catch(()=>say("اسم المحل ماتحفظش، اكتبه من «بيانات المحل»"))}
@@ -900,14 +908,15 @@ const panel=$("acc");
 function panelView(){
   panel.innerHTML=`<div><h2>بيانات المحل</h2><p><small>بتظهر على الفاتورة والتقارير</small></p>
   <form id="shopf"><label>اسم المحل<input id="s-name" value="${esc(SHOP.name)}"></label><label>النشاط (مثال: أدوات منزلية)<input id="s-act" value="${esc(SHOP.activity)}"></label><label>التليفون<input id="s-phone" type="tel" value="${esc(SHOP.phone)}"></label><button>حفظ</button></form>
-  <p><small dir="ltr">${esc(auth.currentUser?.email||"")}</small></p>
+  <h2>تغيير الرقم السري</h2><p><small dir="ltr">${esc(shownId(auth.currentUser?.email))}</small></p>
+  <form id="passf" novalidate>${pw("p-old","الرقم السري الحالي","current-password")}${pw("p-new","الرقم السري الجديد","new-password")}${pw("p-new2","اكتب الجديد تاني","new-password")}<button type="button" id="p-save">تغيير الرقم السري</button></form><p id="p-msg" role="alert"></p>
   <p><button type="button" class="alt" id="p-close">رجوع</button></p></div>`;
   panel.hidden=false;
 }
 $("menu").addEventListener("click",()=>{
   if($("extras"))$("extras").remove();
   const d=document.createElement("div");d.id="extras";
-  d.innerHTML='<button type="button" id="x-shop">بيانات المحل</button><button type="button" id="x-install">تثبيت البرنامج</button><button type="button" id="x-out">تسجيل الخروج</button>';
+  d.innerHTML='<button type="button" id="x-shop">بيانات المحل والرقم السري</button><button type="button" id="x-install">تثبيت البرنامج</button><button type="button" id="x-out">تسجيل الخروج</button>';
   setTimeout(()=>$("nav").appendChild(d),0);
 });
 let outArmed=false;
@@ -916,6 +925,8 @@ document.addEventListener("click",async e=>{
   if(b.id==="x-shop"){showMenu(false);panelView()}
   if(b.id==="x-install"){showMenu(false);await install()}
   if(b.id==="p-close")panel.hidden=true;
+  if(b.dataset.eye&&panel.contains(b)){const i=$(b.dataset.eye),show=i.type==="password";i.type=show?"text":"password";b.innerHTML=EYE(show);b.setAttribute("aria-label",show?"إخفاء الرقم السري":"إظهار الرقم السري")}
+  if(b.id==="p-save"&&e.isTrusted)await changePass(b);
   if(b.id==="x-out"){
     if(!outArmed){outArmed=true;b.textContent="متأكد إنك عايز تخرج؟";setTimeout(()=>outArmed=false,5000);return}
     outArmed=false;showMenu(false);say("بيتم الخروج…");
@@ -927,8 +938,22 @@ document.addEventListener("click",async e=>{
     location.reload();
   }
 });
+async function changePass(go){
+  const msg=(t,ok)=>{const m=$("p-msg");if(m){m.textContent=t;m.classList.toggle("ok",!!ok)}};
+  const old=$("p-old").value,next=$("p-new").value;
+  if(!old||!next)return msg("اكتب الرقم الحالي والجديد");
+  if(next.length<6)return msg(AR["auth/weak-password"]);
+  if(next!==$("p-new2").value)return msg("الرقمين الجداد مش زي بعض");
+  go.disabled=true;msg("لحظة…",true);
+  try{const u=auth.currentUser;
+    await A.reauthenticateWithCredential(u,A.EmailAuthProvider.credential(u.email,old));
+    await A.updatePassword(u,next);
+    $("passf").reset();msg("✓ الرقم السري اتغير",true);
+  }catch(x){msg(["auth/invalid-credential","auth/wrong-password"].includes(x?.code)?"الرقم السري الحالي غلط":why(x))}
+  go.disabled=false;
+}
 panel.addEventListener("submit",e=>{
-  e.preventDefault();
+  e.preventDefault();if(e.target.id!=="shopf")return;
   const s={name:$("s-name").value.trim(),activity:$("s-act").value.trim(),phone:$("s-phone").value.trim()};
   if(!s.name)return say("اكتب اسم المحل");
   F.setDoc(F.doc(fdb,"users",current,"meta","shop"),s).catch(()=>say("تنبيه: الحفظ فشل"));
@@ -940,7 +965,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="0d17642bf9",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="b8173d049d",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
