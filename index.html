@@ -103,6 +103,7 @@ label.check{display:flex;align-items:center;gap:10px;color:var(--ink);font-weigh
 .i2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.gr input.whole{background:rgba(176,137,46,.22)}
 .bchips{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}.bchips button{background:var(--card);color:var(--ink);border:1px solid var(--line);padding:8px 2px;font-size:.85rem}.bchips button[aria-pressed="true"]{background:var(--brand);color:var(--on)}
 .bi{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}.bi>i{font-style:normal;font-weight:700;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line);background:var(--card)}.bi.top>i{background:var(--gold);border-color:var(--gold);color:#fff}.bi .bt{display:flex;justify-content:space-between;gap:8px;font-weight:700}.bi .bar1{height:7px;border-radius:4px;background:var(--line);margin:5px 0;overflow:hidden}.bi .bar1 span{display:block;height:100%;background:var(--brand)}.bi small{display:block;color:var(--mute)}.up{color:var(--brand);font-weight:700}.down{color:var(--bad);font-weight:700}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tiles .tile{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 6px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-top:4px solid var(--gold);border-radius:14px;box-shadow:0 2px 8px rgba(0,0,0,.07)}.tile .tt{font-weight:700;font-size:1rem}.tile small{color:var(--mute);font-weight:400;font-size:.74rem}.tile b{font-size:1.3rem;color:var(--brand);font-variant-numeric:tabular-nums;display:inline}.tile b i{font-style:normal;font-size:.7rem}.tile.has{border-top-color:var(--brand)}.tiles .tile.wide{grid-column:1/-1;background:var(--brand);border-color:var(--brand);color:var(--on)}.tile.wide small,.tile.wide b{color:var(--on)}.tile.wide b{font-size:1.6rem}
 .inote{margin:0;font-size:.8rem;color:var(--mute)}.inote.bad{color:var(--bad);font-weight:700}.inote[hidden],.iline:empty{display:none}.iline{margin:0;font-weight:700;text-align:left}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap">
@@ -599,11 +600,14 @@ const costTypes=()=>[...new Set([...COSTS,...tx.filter(t=>t.k==="cost"&&!t.void&
 function typeOwn(on){const box=$("otherbox");if(!box)return;box.hidden=!on;$("notebox").hidden=on;if(on)$("f-other").focus();else{$("f-note").selectedIndex=0;$("f-other").value=""}}
 document.addEventListener("change",e=>{if(e.target.id==="f-note"&&e.target.value==="أخرى")typeOwn(true)});
 let costView=null;
-const COSTV=[["today","اليوم"],["yest","أمس"],["week","الأسبوع الماضي"],["month","الشهر الماضي"],["all","الكل"]];
+const COSTV=[["today","اليوم"],["yest","أمس"],["tweek","الأسبوع ده"],["week","الأسبوع الماضي"],["tmonth","الشهر ده"],["month","الشهر الماضي"],["all","الكل"]];
 function costRange(k){
   const t=today();
   if(k==="today")return [t,t];
   if(k==="yest"){const y=shift(t,-1);return [y,y]}
+  const sat0=shift(t,-((new Date(t+"T12:00:00Z").getUTCDay()+1)%7));
+  if(k==="tweek")return [sat0,t];
+  if(k==="tmonth")return [t.slice(0,7)+"-01",t];
   if(k==="week"){const sat=shift(t,-((new Date(t+"T12:00:00Z").getUTCDay()+1)%7));return [shift(sat,-7),shift(sat,-1)]}
   if(k==="month"){const end=shift(t.slice(0,7)+"-01",-1);return [end.slice(0,7)+"-01",end]}
   return ["0000-00-00","9999-99-99"];
@@ -613,11 +617,13 @@ const sumT=L=>L.reduce((a,t)=>a+t.total,0);
 const dateName=(d,o)=>new Date(d+"T12:00:00Z").toLocaleDateString("ar-EG",{timeZone:"UTC",...o});
 function costForm(){
   return `<h2>مصروف</h2><form data-k="cost"><label id="notebox">النوع<select name="note" id="f-note">${costTypes().map(x=>`<option>${esc(x)}</option>`).join("")}<option value="أخرى">أخرى (اكتب نوع جديد)</option></select></label><div id="otherbox" class="own" hidden><label>اكتب نوع المصروف<input id="f-other" name="other" maxlength="40" autocomplete="off"></label><button type="button" class="alt" data-unother="1" aria-label="رجوع للقايمة">✕</button></div>${field("total","المبلغ","number","required")}<button>حفظ المصروف</button></form><h2>المصروفات</h2>`+
-    COSTV.map(([k,t])=>`<p><button type="button" class="alt folder" data-costv="${k}"><span>${t}</span><span>${money(sumT(costRows(k)))} ◀</span></button></p>`).join("");
+    `<div class="tiles">${COSTV.map(([k,t])=>{const L=costRows(k),sum=sumT(L);return `<button type="button" class="tile${k==="all"?" wide":""}${sum>0?" has":""}" data-costv="${k}"><span class="tt">${t}</span><small>${costWhen(k)}</small><b>${money(sum)} <i>ج.م</i></b><small>${L.length?L.length+" مصروف":"مفيش مصروفات"}</small></button>`}).join("")}</div>`;
 }
+const costWhen=k=>{if(k==="all")return "من أول يوم";const [a,b]=costRange(k),f=d=>dateName(d,{day:"numeric",month:"short"});
+  return k==="tmonth"||k==="month"?dateName(a,{month:"long",year:"numeric"}):a===b?dateName(a,{weekday:"long",day:"numeric",month:"short"}):f(a)+" - "+f(b)};
 function costPage(k){
   const L=costRows(k),name=COSTV.find(x=>x[0]===k)[1],days=[...new Set(L.map(t=>t.d))].sort().reverse();
-  let month="",h=`<p><button type="button" class="alt" data-costv="">→ رجوع للمصروف</button></p><h2>مصروفات: ${name}</h2><div class="step"><h3>الإجمالي: ${money(sumT(L))} ج.م</h3></div>`;
+  let month="",h=`<p><button type="button" class="alt" data-costv="">→ رجوع للمصروف</button></p><div class="bchips">${COSTV.map(([x,t])=>`<button type="button" data-costv="${x}" aria-pressed="${x===k}">${t}</button>`).join("")}</div><h2>مصروفات: ${name}</h2><div class="step"><h3>الإجمالي: ${money(sumT(L))} ج.م</h3></div>`;
   for(const d of days){
     const m=d.slice(0,7),list=L.filter(t=>t.d===d).reverse();
     if(k==="all"&&m!==month){month=m;h+=`<h2 class="mon">${dateName(d,{month:"long",year:"numeric"})} · ${money(sumT(L.filter(t=>t.d.startsWith(m))))} ج.م</h2>`}
@@ -1321,7 +1327,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="813c615333",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="8cb3c5e15a",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
