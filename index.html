@@ -419,8 +419,7 @@ async function saveBuy(){
 function newItemsForm(){
   return `<div class="invhead"><div><h2>أصناف جديدة</h2><small>${today()}</small></div>${icart.length?`<span class="invno">في القايمة: ${icart.length}</span>`:""}</div><form data-k="item">${field("name","اسم الصنف","text",'maxlength="60" list="itemnames" autocomplete="off"')}<datalist id="itemnames">${calc(tx).items.map(i=>`<option value="${esc(i.name)}"></option>`).join("")}</datalist><p id="restockmsg" class="restock" hidden></p>${field("price","سعر البيع","number")}<div class="two">${field("oqty","الكمية الموجودة","number")}${field("ocost","سعر شراء القطعة","number")}</div>${field("min","نبهني لما يوصل لـ","number",'value="0"')}<div class="findrow">${field("bar","الباركود (اختياري)","text",'maxlength="40"')}${iconBtn("new")}</div>${field("code","الكود (سيبه فاضي ياخد رقم لوحده)","text",'maxlength="20"')}
   <button type="button" class="alt" id="additem">+ أضف صنف للقايمة</button>
-  <label class="check"><input type="checkbox" id="f-paid" checked> تمنها اتدفع من الخزينة</label>
-  <p><small>شيل العلامة لو دي بضاعة عندك من قبل. ولو عايز تزود صنف موجود، اكتب اسمه والكمية الجديدة.</small></p>
+  <p><small>تمن البضاعة بيتخصم من الخزينة لوحده. ولو عايز تزود صنف موجود، اكتب اسمه والكمية الجديدة.</small></p>
   <button class="save">حفظ الأصناف${icart.length?" ("+icart.length+")":""}</button></form>`;
 }
 const toBar=v=>digits(String(v||"")).replace(/\s/g,"");
@@ -521,9 +520,9 @@ function takeItem(){
   if(price!==""&&Number(price)<0){say("راجع سعر البيع");return false}
   if(!old&&price===""){say("اكتب سعر البيع");return false}
   if(icart.some(i=>norm(i.name)===norm(name))){say("الصنف ده موجود في القايمة");return false}
-  const qty=r2(Number($("f-oqty").value)||0),cost=$("f-ocost").value,paid=$("f-paid").checked;
+  const qty=r2(Number($("f-oqty").value)||0),cost=$("f-ocost").value;
   if(qty<0||(qty>0&&(cost===""||Number(cost)<0))){say("اكتب سعر شراء القطعة عشان الربح يتحسب صح");return false}
-  const stock={qty,cost:r2(Number(cost)||0),paid};
+  const stock={qty,cost:r2(Number(cost)||0)};
   if(old){
     if(!(qty>0)){say("الصنف ده موجود. اكتب الكمية الجديدة عشان تتزود عليه");return false}
     icart.push({restock:old.id,name:old.name,code:old.code,price:price===""?old.price:r2(Number(price)),min:old.min,...stock});draft();return true;
@@ -547,7 +546,7 @@ async function saveItems(){
       let code=l.code;if(!code||used.has(code))code=nextCode([...used]);used.add(code);id=newId();
       recs.push({k:"item",id,bar:l.bar,code,name:l.name,price:l.price,min:l.min});
     }
-    if(l.qty>0){const total=r2(l.qty*l.cost);moves.push(l.paid===false?{k:"open",item:id,qty:l.qty,total}:{k:"buy",item:id,qty:l.qty,total,inv,no})}
+    if(l.qty>0){const total=r2(l.qty*l.cost);moves.push({k:"buy",item:id,qty:l.qty,total,inv,no})}
   }
   const count=recs.length+moves.filter(m=>!recs.some(r=>r.id===m.item)).length;
   if(!count){icart=[];draft();render();return say("الأصناف دي متسجلة بالفعل")}
@@ -891,7 +890,7 @@ document.addEventListener("click",async e=>{
   if(b.dataset.editline){
     const i=+b.dataset.editline,L=tab==="sale"?cart:tab==="buy"?bcart:icart,l=L[i];
     L.splice(i,1);draft();sheet=false;render();
-    if(tab==="items"){$("f-code").value=l.code||"";$("f-bar").value=l.bar||"";$("f-name").value=l.name;$("f-price").value=l.price;$("f-min").value=l.min;$("f-paid").checked=l.paid!==false;$("f-oqty").value=l.qty||"";$("f-ocost").value=l.qty?l.cost:""}
+    if(tab==="items"){$("f-code").value=l.code||"";$("f-bar").value=l.bar||"";$("f-name").value=l.name;$("f-price").value=l.price;$("f-min").value=l.min;$("f-oqty").value=l.qty||"";$("f-ocost").value=l.qty?l.cost:""}
     else{$("f-item").value=l.item;$("f-qty").value=l.qty;$("f-price").value=l.price}
     preview();say("عدّل السطر ودوس «+ أضف»");$("f-qty")?.scrollIntoView({block:"center"})}
   if(b.id==="bar"){sheet=true;say("");sheetRender(calc(tx).items)}
@@ -1122,7 +1121,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="b3797746dc",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="b232865e9a",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
