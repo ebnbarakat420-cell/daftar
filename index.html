@@ -409,15 +409,69 @@ const sdRow=(r,i)=>`<div class="ir" data-si="${i}"><div class="ihead"><strong>ص
   <div class="i2">${sdIn("qty","الكمية",r.qty,'inputmode="decimal"')}${sdIn("price","سعر القطعة",r.price,'inputmode="decimal" placeholder="اختياري"')}</div>${sdIn("note","ملاحظة",r.note,'maxlength="80" placeholder="اختياري: لون، مقاس، كسر..."')}</div>`;
 const sdLine=t=>`${SDT[t.type]}: ${t.name} × ${t.qty}${t.total?" = "+money(t.total)+" ج.م":""}${t.note?" ("+t.note+")":""}`;
 const sdSum=(L,types)=>r2(L.filter(t=>types.includes(t.type)).reduce((a,t)=>a+t.total,0));
-function supText(name,L){return ["فروق بضاعة - "+name,...L.map((t,n)=>`${n+1}) ${sdLine(t)} - ${t.d}${t.ref?" - فاتورة "+t.ref:""}`),
-  "لينا (ناقص وتالف): "+money(sdSum(L,["short","bad"]))+" ج.م","ليك (زيادة): "+money(sdSum(L,["over"]))+" ج.م"].join("\n")}
+function supText(name,L){const a=sdSum(L,["short","bad"]),b=sdSum(L,["over"]),dates=[...new Set(L.map(t=>t.d))];
+  return [SHOP.name,"فروق بضاعة - "+name,dates.length===1?"التاريخ: "+dates[0]:"",...L.map((t,n)=>`${n+1}) ${sdLine(t)}${dates.length>1?" - "+t.d:""}`),a?"إجمالي الناقص والتالف: "+money(a)+" ج.م":"",b?"إجمالي الزيادة: "+money(b)+" ج.م":""].filter(Boolean).join("\n")}
+/* ورقة المورد: صورة زي فاتورة البيع */
+let sdoc=null,sdCanvas=null;
+const sdocRows=()=>sdoc?tx.filter(t=>t.k==="sdiff"&&!t.void&&sdoc.ids.includes(t.id)):[];
+function drawSup(L){
+  const W=1080,M=20,cols=[["النوع",150],["اسم الصنف",440],["الكمية",130],["السعر",150],["المجموع",170]];
+  const c=document.createElement("canvas"),g=c.getContext("2d"),font=(px,b)=>g.font=`${b?700:400} ${px}px Cairo,Tahoma,Arial,sans-serif`;
+  font(32);
+  const wrap=(t,max)=>{const out=[];let line="";for(const w of String(t).split(/\s+/)){const n=line?line+" "+w:w;if(g.measureText(n).width<=max){line=n;continue}if(line)out.push(line);line="";for(const ch of w){if(g.measureText(line+ch).width>max){out.push(line);line=""}line+=ch}}if(line)out.push(line);return out.length?out:[""]};
+  const rows=L.map(t=>{font(32);const name=wrap(t.name+(t.note?" ("+t.note+")":""),cols[1][1]-28);return {t,name,h:name.length*46+30}});
+  const sums=[["إجمالي الناقص والتالف",sdSum(L,["short","bad"])],["إجمالي الزيادة",sdSum(L,["over"])]].filter(x=>x[1]>0);
+  const H=290+76+rows.reduce((a,x)=>a+x.h,0)+sums.length*100+60;
+  c.width=W;c.height=H;g.direction="rtl";g.textBaseline="middle";
+  const box=(x,y,w,h,fill)=>{g.fillStyle=fill;g.fillRect(x,y,w,h)};
+  const text=(t,x,y,px,color,b,align="center",max)=>{font(px,b);g.fillStyle=color;g.textAlign=align;g.fillText(t,x,y,max)};
+  box(0,0,W,H,"#ffffff");box(0,0,W,170,"#14533c");box(0,170,W,8,"#a9842f");
+  text(SHOP.name,W/2,70,62,"#ffffff",true);text([SHOP.activity,SHOP.phone].filter(Boolean).join(" · "),W/2,135,30,"#f1e3b6");
+  const dates=[...new Set(L.map(t=>t.d))],ref=[...new Set(L.map(t=>t.ref).filter(Boolean))].join("، ");
+  text("فروق بضاعة - "+L[0].sup,W-M,222,40,"#1c2a23",true,"right",W-2*M-330);if(dates.length===1)text("التاريخ: "+dates[0],M,222,32,"#555555",false,"left");
+  if(ref)text("فاتورة المورد رقم: "+ref,W-M,268,30,"#555555",false,"right",W-2*M);
+  let y=290;const xs=[];let right=W-M;for(const [,w] of cols){xs.push([right-w,w]);right-=w}
+  const grid=h=>{g.strokeStyle="#c9c4b2";g.lineWidth=2;for(const [x,w] of xs)g.strokeRect(x,y,w,h)};
+  box(M,y,W-2*M,76,"#14533c");cols.forEach(([t],i)=>text(t,xs[i][0]+xs[i][1]/2,y+38,32,"#ffffff",true));grid(76);y+=76;
+  rows.forEach(({t,name,h},n)=>{
+    if(n%2)box(M,y,W-2*M,h,"#f4f2ea");
+    const cell=(i,v,color="#1c2a23",b)=>text(v,xs[i][0]+xs[i][1]/2,y+h/2,32,color,b,"center",xs[i][1]-16);
+    cell(0,SDT[t.type],t.type==="short"?"#a3342a":t.type==="over"?"#14533c":"#8a6516",true);
+    name.forEach((v,k)=>text(v,xs[1][0]+xs[1][1]-14,y+h/2-(name.length-1)*23+k*46,32,"#1c2a23",false,"right"));
+    cell(2,String(t.qty));cell(3,t.price?money(t.price):"—");cell(4,t.total?money(t.total):"—");grid(h);y+=h});
+  for(const [l,v] of sums){box(M,y+4,W-2*M,96,"#f1e3b6");text(l,W-M-24,y+52,40,"#1c2a23",true,"right");text(money(v)+" ج.م",M+24,y+52,44,"#14533c",true,"left");y+=100}
+  return c;
+}
+function supDoc(){
+  const L=sdocRows();if(!L.length)return "";
+  const phone=L.find(t=>t.phone)?.phone||"",intl=digits(phone).replace(/\D/g,"")?waNumber(phone):"";sdCanvas=drawSup(L);
+  return `<h2>فروق بضاعة - ${esc(L[0].sup)}</h2><img id="invimg" alt="ورقة فروق المورد" src="${sdCanvas.toDataURL("image/png")}" style="width:100%;border:1px solid var(--line);border-radius:6px">
+    <p><button type="button" data-sdimg="share">إرسال الصورة واتساب</button></p>
+    <p><button type="button" class="alt" data-sdimg="save">حفظ صورة</button></p>
+    <p><a class="wa" href="https://wa.me/${intl.length>=10?esc(intl):""}?text=${encodeURIComponent(supText(L[0].sup,L))}" target="_blank" rel="noopener">إرسال كلام مكتوب واتساب</a></p>
+    <p><button type="button" class="alt" data-sdimg="copy">نسخ كنص</button></p>
+    <p><small>في «إرسال الصورة» اختار واتساب وبعدين المورد.</small></p>
+    <textarea id="invdump" rows="6" hidden readonly></textarea>`;
+}
+async function supImage(share){
+  const L=sdocRows();if(!L.length||!sdCanvas)return;
+  const name="supplier-"+L[0].d+".png",bin=atob(sdCanvas.toDataURL("image/png").split(",")[1]),blob=new Blob([Uint8Array.from(bin,c=>c.charCodeAt(0))],{type:"image/png"});
+  const down=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();say("الصورة اتحفظت في التنزيلات")};
+  try{
+    if(dl){await dl.save({filename:name,data:blob});return say("اتحفظت ✓")}
+    if(window.claude)return say("الحفظ مش متاح هنا، صور الشاشة سكرين شوت");
+    const file=new File([blob],name,{type:"image/png"});
+    if(share&&navigator.canShare?.({files:[file]}))return await navigator.share({files:[file]});
+    down();
+  }catch(e){if(e?.code!=="declined"&&e?.name!=="AbortError")say("مشتغلش، صور الشاشة سكرين شوت")}
+}
 function supList(){
   const all=tx.filter(t=>t.k==="sdiff"&&!t.void),open=all.filter(t=>!t.done),L=(sdF==="open"?open:sdF==="done"?all.filter(t=>t.done):all).filter(t=>norm(t.sup+" "+t.name).includes(norm(sdQ)));
   const groups=new Map();[...L].reverse().forEach(t=>{const k=norm(t.sup);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(t)});
   return `<div class="sum"><span><small>مفتوح</small>${open.length}</span><span><small>ليك عند المورد</small>${money(sdSum(open,["short","bad"]))}</span><span><small>للمورد عندك</small>${money(sdSum(open,["over"]))}</span></div>`+
-  ([...groups.values()].map(g=>{const o=g.filter(t=>!t.done),phone=g.find(t=>t.phone)?.phone||"",d=digits(phone).replace(/\D/g,""),intl=d?waNumber(d):"";
+  ([...groups.values()].map(g=>{const o=g.filter(t=>!t.done);
     return `<div class="supg"><h3>${esc(g[0].sup)}</h3>${g.map(t=>`<div class="sdl ${t.done?"done":""}"><div><span class="tag t-${t.type}">${SDT[t.type]}</span> <b>${esc(t.name)}</b> × ${t.qty}<small>${esc(t.d)}${t.ref?" · فاتورة "+esc(t.ref):""}${t.total?" · "+money(t.total)+" ج.م":""}${t.note?" · "+esc(t.note):""}${t.done?" · اتسوّت "+esc(t.doneDate||""):""}</small></div><div class="acts"><button type="button" data-sddone="${esc(t.id)}">${t.done?"رجّعها مفتوحة":"✓ اتسوّت"}</button><button type="button" data-sddel="${esc(t.id)}">حذف</button></div></div>`).join("")}
-    ${o.length?`<div class="grid"><a class="wa" href="https://wa.me/${intl.length>=10?esc(intl):""}?text=${encodeURIComponent(supText(g[0].sup,o))}" target="_blank" rel="noopener">واتساب المورد</a><button type="button" class="alt" data-sdcopy="${esc(norm(g[0].sup))}">نسخ</button></div>`:""}</div>`}).join("")||"<p>مفيش حاجة هنا ✓</p>")+
+    ${o.length?`<button type="button" class="save" data-sdsend="${esc(o.map(t=>t.id).join(","))}">📤 إرسال للمورد</button>`:""}</div>`}).join("")||"<p>مفيش حاجة هنا ✓</p>")+
   `<textarea id="dump" rows="8" hidden readonly></textarea><button type="button" class="alt" id="hidedump" hidden>إخفاء</button>`;
 }
 function supView(items,parties){
@@ -437,8 +491,10 @@ async function saveDiffs(){
   if(!sup)return say("اكتب اسم المورد");
   for(const r of rows){if(!r.name.trim())return say("فيه سطر من غير اسم صنف");if(!(Number(r.qty)>0))return say("اكتب كمية "+r.name)}
   const when=sd.date||today();
-  if(!await addMany(rows.map(r=>({k:"sdiff",sup,phone:sd.phone.trim(),ref:sd.ref.trim(),name:r.name.trim(),type:r.type,qty:r2(Number(r.qty)),price:r2(Number(r.price)||0),total:r2(Number(r.qty)*(Number(r.price)||0)),note:r.note.trim(),done:0,d:when})),"تم حفظ الفروق ✓"))return;
+  const made=rows.map(()=>newId());
+  if(!await addMany(rows.map((r,i)=>({id:made[i],k:"sdiff",sup,phone:sd.phone.trim(),ref:sd.ref.trim(),name:r.name.trim(),type:r.type,qty:r2(Number(r.qty)),price:r2(Number(r.price)||0),total:r2(Number(r.qty)*(Number(r.price)||0)),note:r.note.trim(),done:0,d:when})),"تم حفظ الفروق ✓"))return;
   sd={sup:"",phone:"",ref:"",date:"",rows:[emptyS()]};sdF="open";sdKeep();render();
+  if(await ask("اتحفظت ✓ عاوز تبعتها للمورد؟")){sdoc={ids:made};say("");render();$("inv").scrollTop=0}
 }
 document.addEventListener("input",e=>{const t=e.target;if(t.id==="findsup"){sdQ=t.value;$("suplist").innerHTML=supList();return}
   const k=t.dataset?.s;if(!k||!t.closest("#sdform"))return;
@@ -456,7 +512,10 @@ document.addEventListener("click",async e=>{const b=e.target.closest("button");i
   if(d.sdf){sdF=d.sdf;const y=scrollY;render();scrollTo(0,y)}
   if(d.sddone){const t=tx.find(x=>x.id===d.sddone),y=scrollY;await patch(d.sddone,{done:t.done?0:1,doneDate:t.done?"":today()},t.done?"رجعت مفتوحة":"اتسوّت ✓");scrollTo(0,y)}
   if(d.sddel){if(b.textContent!=="متأكد؟"){b.textContent="متأكد؟";return}const y=scrollY;await patch(d.sddel,{void:true},"اتحذف");scrollTo(0,y)}
-  if(d.sdcopy!==undefined){const L=tx.filter(t=>t.k==="sdiff"&&!t.void&&!t.done&&norm(t.sup)===d.sdcopy);copyText(supText(L[0].sup,L))}});
+  if(d.sdsend){sdoc={ids:d.sdsend.split(",")};say("");render();$("inv").scrollTop=0}
+  if(d.sdimg==="share")await supImage(true);
+  if(d.sdimg==="save")await supImage(false);
+  if(d.sdimg==="copy"){const L=sdocRows();copyText(supText(L[0].sup,L),"invdump",null)}});
 
 /* تعديل فاتورة محفوظة: السطور القديمة تتلغى والجديدة تاخد مكانها بنفس الرقم والتاريخ */
 const invOf=t=>t.inv||t.id;
@@ -1072,7 +1131,7 @@ function render(){
   $("view").innerHTML=h;
   sheetRender(items);
   /* من السجل الفاتورة بتتفتح فوق الصفحة من غير ما تنقلك */
-  const over=$("inv");over.hidden=!((tab==="log"||tab==="sales"||tab==="sale")&&receipt);over.innerHTML=over.hidden?"":`<div><p><button type="button" data-newinv="1">→ رجوع ${tab==="log"?"للسجل":tab==="sale"?"للبيع":"للمبيعات"}</button></p>${lastInvoice()}</div>`;
+  const over=$("inv");over.hidden=!(((tab==="log"||tab==="sales"||tab==="sale")&&receipt)||(tab==="sup"&&sdoc));over.innerHTML=over.hidden?"":`<div><p><button type="button" data-newinv="1">→ رجوع ${tab==="log"?"للسجل":tab==="sale"?"للبيع":tab==="sup"?"لفروق المورد":"للمبيعات"}</button></p>${tab==="sup"?supDoc():lastInvoice()}</div>`;
   if(!over.hidden)document.body.style.overflow="hidden";
   if(tab==="est")estCalc();
   if(tab==="tr")trCalc();
@@ -1158,7 +1217,7 @@ document.addEventListener("click",async e=>{
   if(b.dataset.remind){const p=calc(tx).parties.find(p=>p.id===b.dataset.remind),a=$("dump");
     a.value=p.net>0?`أهلاً ${p.name}، المتبقي على حضرتك لـ${SHOP.name} هو ${money(p.net)} ج.م. شكراً لتعاملك معنا.`:`أهلاً ${p.name}، رصيد الحساب بينا ${money(Math.abs(p.net))} ج.م.`;
     try{await navigator.clipboard.writeText(a.value);say("اتنسخت. الصقها في الواتساب")}catch(_){a.hidden=false;a.select();say("انسخ النص يدوي")}}
-  if(b.dataset.tab){showMenu(false);retBuy=repFolder=false;repOpen="d";cashShow=capOpen=false;sheet=false;receipt=null;editItem=null;who=null;costView=null;bp="d";sdF="open";stockF="all";salesR="all";salesI=salesFrom=salesTo=null;tab=b.dataset.tab;say("");render();preview();scrollTo(0,0)}
+  if(b.dataset.tab){showMenu(false);retBuy=repFolder=false;repOpen="d";cashShow=capOpen=false;sheet=false;receipt=null;editItem=null;who=null;costView=null;bp="d";sdF="open";sdoc=null;document.body.style.overflow="";stockF="all";salesR="all";salesI=salesFrom=salesTo=null;tab=b.dataset.tab;say("");render();preview();scrollTo(0,0)}
   if(b.dataset.void){
     if(b.textContent!=="متأكد؟"){b.textContent="متأكد؟";return}
     const key=Object.keys(months).find(k=>months[k].some(t=>t.id===b.dataset.void));
@@ -1186,7 +1245,7 @@ document.addEventListener("click",async e=>{
   if(b.dataset.copy)await copyText(receipt.text,"invdump",null);
   if(b.id==="saveimg")await saveImage();
   if(b.dataset.showinv){receipt=makeReceipt(b.dataset.showinv);say("");render();$("inv").scrollTop=0}
-  if(b.dataset.newinv){receipt=null;say("");render();preview()}
+  if(b.dataset.newinv){receipt=null;sdoc=null;document.body.style.overflow="";say("");render();preview()}
   if(b.id==="copyrep"){const box=b.closest(".step");await copyText([SHOP.name+" - تقرير "+box.dataset.title,...[...box.querySelectorAll(".row,h2")].map(r=>r.tagName==="H2"?"\n"+r.textContent:r.children[0].textContent+": "+r.children[1].textContent)].join("\n"))}
   if(b.id==="dorestore")await restore();
   if(b.id==="hidedump"){$("dump").hidden=b.hidden=true;$("dump").blur();say("")}
@@ -1402,7 +1461,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="02c93e81e2",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="7a1e84c8f1",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
