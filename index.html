@@ -420,6 +420,10 @@ document.addEventListener("click",async e=>{
   if(b.dataset.scan)scan(b.dataset.scan);
   if(b.dataset.lowcopy){const t=lowText(lowList(calc(tx).items));try{await navigator.clipboard.writeText(t);say("اتنسخت. الصقها في الواتساب")}catch(_){prompt("انسخ القايمة",t)}}
 });
+const COSTS=["إيجار","رواتب","كهربا ومياه","أكياس وتغليف","توصيل","عمولة مسوق"];
+/* الأنواع اللي اتكتبت قبل كده بتفضل في القايمة */
+const costTypes=()=>[...new Set([...COSTS,...tx.filter(t=>t.k==="cost"&&!t.void&&t.note&&t.note!=="أخرى").map(t=>t.note)])];
+document.addEventListener("change",e=>{if(e.target.id!=="f-note")return;const box=$("otherbox");if(!box)return;box.hidden=e.target.value!=="أخرى";if(!box.hidden)$("f-other").focus()});
 function takeItem(){
   const name=$("f-name").value.trim(),price=$("f-price").value;
   if(!name){say("اكتب اسم الصنف");return false}
@@ -627,7 +631,7 @@ function render(){
   if(tab==="items"){
     h=newItemsForm()+`<h2>المخزون</h2>`+(items.length?searchBox("findstock","بحث في المخزون","بالاسم أو الكود")+scanBtn("stock")+items.map(itemRow).join(""):"<p>لسه مفيش أصناف.</p>");
   }
-  if(tab==="cost")h=`<h2>مصروف</h2><form data-k="cost"><label>النوع<select name="note" id="f-note"><option>إيجار</option><option>رواتب</option><option>كهربا ومياه</option><option>أكياس وتغليف</option><option>توصيل</option><option>عمولة مسوق</option><option>أخرى</option></select></label>${field("total","المبلغ","number","required")}<button>حفظ المصروف</button></form>`;
+  if(tab==="cost")h=`<h2>مصروف</h2><form data-k="cost"><label>النوع<select name="note" id="f-note">${costTypes().map(x=>`<option>${esc(x)}</option>`).join("")}<option value="أخرى">أخرى (اكتب نوع جديد)</option></select></label><div id="otherbox" hidden>${field("other","اكتب نوع المصروف","text",'maxlength="40"')}</div>${field("total","المبلغ","number","required")}<button>حفظ المصروف</button></form>`;
   if(tab==="log"){
     const names=Object.fromEntries(all.map(i=>[i.id,full(i)])),label={sale:"بيع",buy:"شراء",cost:"مصروف",capital:"رأس مال",item:"صنف",pay:"دفعة",debt:"دين سابق",give:"أعطيت",take:"أخذت",kcash:"كاش الكناش",adj:"تعديل كمية",sret:"مرتجع من زبون",bret:"مرتجع لمورد"},pn=Object.fromEntries(parties.map(p=>[p.id,p.name]));
     h=`<h2>آخر الحركات</h2>`+([...tx].reverse().filter(t=>t.k!=="item"&&t.k!=="party").slice(0,150).map(t=>`<div class="row ${t.void?"void":""}"><div>${label[t.k]} ${esc(names[t.item]||pn[t.party]||t.note||"")} ${t.k==="adj"?"من "+t.from+" إلى "+t.to:t.qty?"× "+t.qty:""}<small>${esc(t.d)}${t.k==="adj"?"":" · "+money(t.total)+" ج.م"} ${t.no?"· فاتورة "+t.no:""} ${t.cust?"· "+esc(t.cust):""} ${t.item&&t.note?"· "+esc(t.note):""} ${t.item&&t.party?"· "+esc(pn[t.party]||""):""} ${t.paid!==undefined&&t.paid<t.total?"· آجل "+money(t.total-t.paid):""}</small></div>${t.void?"":`${t.k==="sale"?`<button class="open" data-showinv="${esc(t.inv||t.id)}">فاتورة</button>`:""}${t.k==="sale"||t.k==="buy"?`<button class="open" data-editinv="${esc(t.inv||t.id)}" data-kind="${t.k}">تعديل</button>`:""}<button data-void="${esc(t.id)}">إلغاء</button>`}</div>`).join("")||"<p>لسه مفيش حركات.</p>")+
@@ -680,6 +684,7 @@ document.addEventListener("submit",async e=>{
     if(calc(tx).parties.some(p=>p.type===side&&p.name===name))return say("الاسم ده متسجل قبل كده");
     return add({k,type:side,name,phone:d.phone.trim()})}
   if(k==="x")return;
+  if(k==="cost"&&d.note==="أخرى"){d.note=(d.other||"").trim();if(!d.note)return say("اكتب نوع المصروف")}
   { if(!(n(d.total)>0))return say("اكتب مبلغ أكبر من صفر");rec={k,total:r2(n(d.total)),note:d.note||""} }
   if(rec.k==="capital"){rec.tm=clock();capOpen=cashShow=false}
   await add(rec);
@@ -965,7 +970,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="732f24c741",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="1a46c23121",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
