@@ -825,7 +825,7 @@ async function saveInvoice(){
   }finally{asking=false}
 }
 /* استرجاع نسخة: يضيف الناقص بس ومبيمسحش حاجة */
-const KINDS=["item","buy","sale","cost","capital","party","give","take","kcash","debt","pay","adj","sret","bret"];
+const KINDS=["item","buy","sale","cost","capital","party","give","take","kcash","debt","pay","adj","sret","bret","open","recost"];
 function parseBackup(text){
   const data=JSON.parse(text);
   if(!data||typeof data!=="object"||Array.isArray(data))throw 0;
@@ -833,7 +833,7 @@ function parseBackup(text){
     if(!/^m-\d{4}-\d{2}$/.test(k)||!Array.isArray(l))throw 0;
     for(const r of l){
       if(!r||typeof r.id!=="string"||!KINDS.includes(r.k)||!/^\d{4}-\d{2}-\d{2}$/.test(r.d))throw 0;
-      for(const f of ["fr","qty","total","paid","price","min","from","to","no"])if(r[f]!==undefined&&!Number.isFinite(r[f]))throw 0;
+      for(const f of ["fr","qty","total","paid","price","min","from","to","no","cost"])if(r[f]!==undefined&&!Number.isFinite(r[f]))throw 0;
     }
   }
   return data;
@@ -1254,7 +1254,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="ca2909eb56",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="943cc85aa0",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
