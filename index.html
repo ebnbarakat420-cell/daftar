@@ -66,6 +66,7 @@ button.folder{display:flex;justify-content:space-between;align-items:center}.fol
 button.peek{color:var(--ink);text-align:right;font-weight:400;border:1px solid var(--gold)}.peek b{display:block}
 #zoom{position:fixed;inset:0;background:#fff;z-index:40;overflow:auto;display:flex;align-items:center;justify-content:center}#zoom img{width:100%;max-height:100%;object-fit:contain}
 #scan{position:fixed;inset:0;z-index:35;background:#000;color:#fff;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:16px;text-align:center}#scan video{width:100%;max-height:65vh;object-fit:cover;border:3px solid #d4a72c;border-radius:12px}[data-scan]{width:100%}
+.own{display:flex;gap:8px;align-items:end}.own[hidden]{display:none}.own label{flex:1;min-width:0}.own button{width:48px;flex:none;padding:0;height:46px}h3.day{margin:16px 0 4px;border-bottom:2px solid var(--gold);padding-bottom:4px;font-size:1rem}h2.mon{margin-top:22px}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap">
 <div class="wrap"><header id="top"><h1>مبيعات قـصـر الـهـوانـم ⦗99⦘</h1><button type="button" id="menu" aria-label="القايمة" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></header><p id="msg" role="status">بيتم تحميل البيانات…</p><main id="view"></main></div>
@@ -423,7 +424,41 @@ document.addEventListener("click",async e=>{
 const COSTS=["إيجار","رواتب","كهربا ومياه","أكياس وتغليف","توصيل","عمولة مسوق"];
 /* الأنواع اللي اتكتبت قبل كده بتفضل في القايمة */
 const costTypes=()=>[...new Set([...COSTS,...tx.filter(t=>t.k==="cost"&&!t.void&&t.note&&t.note!=="أخرى").map(t=>t.note)])];
-document.addEventListener("change",e=>{if(e.target.id!=="f-note")return;const box=$("otherbox");if(!box)return;box.hidden=e.target.value!=="أخرى";if(!box.hidden)$("f-other").focus()});
+/* «أخرى» بتحول نفس الخانة لخانة كتابة */
+function typeOwn(on){const box=$("otherbox");if(!box)return;box.hidden=!on;$("notebox").hidden=on;if(on)$("f-other").focus();else{$("f-note").selectedIndex=0;$("f-other").value=""}}
+document.addEventListener("change",e=>{if(e.target.id==="f-note"&&e.target.value==="أخرى")typeOwn(true)});
+let costView=null;
+const COSTV=[["today","اليوم"],["yest","أمس"],["week","الأسبوع الماضي"],["month","الشهر الماضي"],["all","الكل"]];
+function costRange(k){
+  const t=today();
+  if(k==="today")return [t,t];
+  if(k==="yest"){const y=shift(t,-1);return [y,y]}
+  if(k==="week"){const sat=shift(t,-((new Date(t+"T12:00:00Z").getUTCDay()+1)%7));return [shift(sat,-7),shift(sat,-1)]}
+  if(k==="month"){const end=shift(t.slice(0,7)+"-01",-1);return [end.slice(0,7)+"-01",end]}
+  return ["0000-00-00","9999-99-99"];
+}
+const costRows=k=>{const [a,b]=costRange(k);return tx.filter(t=>t.k==="cost"&&!t.void&&t.d>=a&&t.d<=b)};
+const sumT=L=>L.reduce((a,t)=>a+t.total,0);
+const dateName=(d,o)=>new Date(d+"T12:00:00Z").toLocaleDateString("ar-EG",{timeZone:"UTC",...o});
+function costForm(){
+  return `<h2>مصروف</h2><form data-k="cost"><label id="notebox">النوع<select name="note" id="f-note">${costTypes().map(x=>`<option>${esc(x)}</option>`).join("")}<option value="أخرى">أخرى (اكتب نوع جديد)</option></select></label><div id="otherbox" class="own" hidden><label>اكتب نوع المصروف<input id="f-other" name="other" maxlength="40" autocomplete="off"></label><button type="button" class="alt" data-unother="1" aria-label="رجوع للقايمة">✕</button></div>${field("total","المبلغ","number","required")}<button>حفظ المصروف</button></form><h2>المصروفات</h2>`+
+    COSTV.map(([k,t])=>`<p><button type="button" class="alt folder" data-costv="${k}"><span>${t}</span><span>${money(sumT(costRows(k)))} ◀</span></button></p>`).join("");
+}
+function costPage(k){
+  const L=costRows(k),name=COSTV.find(x=>x[0]===k)[1],days=[...new Set(L.map(t=>t.d))].sort().reverse();
+  let month="",h=`<p><button type="button" class="alt" data-costv="">→ رجوع للمصروف</button></p><h2>مصروفات: ${name}</h2><div class="step"><h3>الإجمالي: ${money(sumT(L))} ج.م</h3></div>`;
+  for(const d of days){
+    const m=d.slice(0,7),list=L.filter(t=>t.d===d).reverse();
+    if(k==="all"&&m!==month){month=m;h+=`<h2 class="mon">${dateName(d,{month:"long",year:"numeric"})} · ${money(sumT(L.filter(t=>t.d.startsWith(m))))} ج.م</h2>`}
+    h+=`<h3 class="day">${dateName(d,{weekday:"long",day:"numeric",month:"long"})} · ${money(sumT(list))} ج.م</h3>`+list.map(t=>`<div class="row"><div>${esc(t.note||"مصروف")}</div><b>${money(t.total)}</b><button data-void="${esc(t.id)}">حذف</button></div>`).join("");
+  }
+  return h+(L.length?"":"<p>مفيش مصروفات في المدة دي.</p>");
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.unother)typeOwn(false);
+  if(b.dataset.costv!==undefined){costView=b.dataset.costv||null;say("");render();scrollTo(0,0)}
+});
 function takeItem(){
   const name=$("f-name").value.trim(),price=$("f-price").value;
   if(!name){say("اكتب اسم الصنف");return false}
@@ -631,7 +666,7 @@ function render(){
   if(tab==="items"){
     h=newItemsForm()+`<h2>المخزون</h2>`+(items.length?searchBox("findstock","بحث في المخزون","بالاسم أو الكود")+scanBtn("stock")+items.map(itemRow).join(""):"<p>لسه مفيش أصناف.</p>");
   }
-  if(tab==="cost")h=`<h2>مصروف</h2><form data-k="cost"><label>النوع<select name="note" id="f-note">${costTypes().map(x=>`<option>${esc(x)}</option>`).join("")}<option value="أخرى">أخرى (اكتب نوع جديد)</option></select></label><div id="otherbox" hidden>${field("other","اكتب نوع المصروف","text",'maxlength="40"')}</div>${field("total","المبلغ","number","required")}<button>حفظ المصروف</button></form>`;
+  if(tab==="cost")h=costView?costPage(costView):costForm();
   if(tab==="log"){
     const names=Object.fromEntries(all.map(i=>[i.id,full(i)])),label={sale:"بيع",buy:"شراء",cost:"مصروف",capital:"رأس مال",item:"صنف",pay:"دفعة",debt:"دين سابق",give:"أعطيت",take:"أخذت",kcash:"كاش الكناش",adj:"تعديل كمية",sret:"مرتجع من زبون",bret:"مرتجع لمورد"},pn=Object.fromEntries(parties.map(p=>[p.id,p.name]));
     h=`<h2>آخر الحركات</h2>`+([...tx].reverse().filter(t=>t.k!=="item"&&t.k!=="party").slice(0,150).map(t=>`<div class="row ${t.void?"void":""}"><div>${label[t.k]} ${esc(names[t.item]||pn[t.party]||t.note||"")} ${t.k==="adj"?"من "+t.from+" إلى "+t.to:t.qty?"× "+t.qty:""}<small>${esc(t.d)}${t.k==="adj"?"":" · "+money(t.total)+" ج.م"} ${t.no?"· فاتورة "+t.no:""} ${t.cust?"· "+esc(t.cust):""} ${t.item&&t.note?"· "+esc(t.note):""} ${t.item&&t.party?"· "+esc(pn[t.party]||""):""} ${t.paid!==undefined&&t.paid<t.total?"· آجل "+money(t.total-t.paid):""}</small></div>${t.void?"":`${t.k==="sale"?`<button class="open" data-showinv="${esc(t.inv||t.id)}">فاتورة</button>`:""}${t.k==="sale"||t.k==="buy"?`<button class="open" data-editinv="${esc(t.inv||t.id)}" data-kind="${t.k}">تعديل</button>`:""}<button data-void="${esc(t.id)}">إلغاء</button>`}</div>`).join("")||"<p>لسه مفيش حركات.</p>")+
@@ -725,7 +760,7 @@ document.addEventListener("click",async e=>{
   if(b.dataset.remind){const p=calc(tx).parties.find(p=>p.id===b.dataset.remind),a=$("dump");
     a.value=p.net>0?`أهلاً ${p.name}، المتبقي على حضرتك لـ${SHOP.name} هو ${money(p.net)} ج.م. شكراً لتعاملك معنا.`:`أهلاً ${p.name}، رصيد الحساب بينا ${money(Math.abs(p.net))} ج.م.`;
     try{await navigator.clipboard.writeText(a.value);say("اتنسخت. الصقها في الواتساب")}catch(_){a.hidden=false;a.select();say("انسخ النص يدوي")}}
-  if(b.dataset.tab){showMenu(false);retBuy=repFolder=false;repOpen="d";cashShow=capOpen=false;sheet=false;receipt=null;editItem=null;who=null;tab=b.dataset.tab;say("");render();preview();scrollTo(0,0)}
+  if(b.dataset.tab){showMenu(false);retBuy=repFolder=false;repOpen="d";cashShow=capOpen=false;sheet=false;receipt=null;editItem=null;who=null;costView=null;tab=b.dataset.tab;say("");render();preview();scrollTo(0,0)}
   if(b.dataset.void){
     if(b.textContent!=="متأكد؟"){b.textContent="متأكد؟";return}
     const key=Object.keys(months).find(k=>months[k].some(t=>t.id===b.dataset.void));
@@ -970,7 +1005,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="1a46c23121",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="6a0a41a23b",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
