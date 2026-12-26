@@ -486,10 +486,10 @@ let igrid=[],igridFor=null;
 const emptyI=()=>({name:"",whole:"",wmin:"",price:"",qty:"",cost:"",min:"",bar:"",code:"",open:false});
 const usedRow=r=>["name","price","whole","qty","cost","bar","code"].some(k=>String(r[k]).trim()!=="");
 const iBox=(k,label,v,extra='inputmode="decimal"')=>`<label>${label}<input data-c="${k}" value="${esc(v)}" ${extra}></label>`;
-const iRow=(r,i)=>`<div class="ir" data-i="${i}">${iBox("name","اسم الصنف",r.name,'list="itemnames" maxlength="60" autocomplete="off"')}<div class="i2">${iBox("qty","الكمية",r.qty)}${iBox("cost","سعر الشراء",r.cost)}</div><div class="i2">${iBox("price","سعر البيع قطاعي",r.price)}${iBox("whole","سعر البيع جملة",r.whole,'inputmode="decimal" placeholder="اختياري"')}</div><div class="i2">${iBox("wmin","الجملة من كام قطعة",r.wmin,'inputmode="decimal" placeholder="اختياري"')}${iBox("min","نبهني عند",r.min,'inputmode="decimal" placeholder="0"')}</div><div class="i2">${iBox("bar","الباركود",r.bar,'maxlength="40" placeholder="اختياري"')}${iBox("code","الكود",r.code,'maxlength="20" placeholder="تلقائي"')}</div><p class="inote" hidden></p><p class="iline"></p><button type="button" class="iclear" data-idel="${i}">✕ مسح الخانات</button></div>`;
+const iRow=(r,i)=>`<div class="ir" data-i="${i}"><div class="ihead"><strong>صنف ${i+1}</strong><button type="button" data-idel="${i}">✕ مسح</button></div>${iBox("name","اسم الصنف",r.name,'list="itemnames" maxlength="60" autocomplete="off"')}<div class="i2">${iBox("qty","الكمية",r.qty)}${iBox("cost","سعر الشراء",r.cost)}</div><div class="i2">${iBox("price","سعر البيع قطاعي",r.price)}${iBox("whole","سعر البيع جملة",r.whole,'inputmode="decimal" placeholder="اختياري"')}</div><div class="i2">${iBox("wmin","الجملة من كام قطعة",r.wmin,'inputmode="decimal" placeholder="اختياري"')}${iBox("min","نبهني عند",r.min,'inputmode="decimal" placeholder="0"')}</div><div class="i2">${iBox("bar","الباركود",r.bar,'maxlength="40" placeholder="اختياري"')}${iBox("code","الكود",r.code,'maxlength="20" placeholder="تلقائي"')}</div><p class="inote" hidden></p><p class="iline"></p></div>`;
 function newItemsForm(){
   if(igridFor!==icart){igrid=icart.map(l=>{const r=emptyI();for(const k in r)if(l[k]!==undefined&&k!=="open")r[k]=String(l[k]);return r});igridFor=icart}
-  if(!igrid.length)igrid.push(emptyI());
+  if(!igrid.length||usedRow(igrid[igrid.length-1]))igrid.push(emptyI());
   setTimeout(syncItems);
   return `<div class="invhead"><div><h2>فاتورة شراء</h2><small>${today()}</small></div><span class="invno">رقم ${nextNo("buy")}</span></div><form data-k="item"><button type="button" class="alt scanline" data-scan="new">${BARS}<span>امسح الباركود</span></button>
   <div id="ibody">${igrid.map(iRow).join("")}</div>
@@ -512,12 +512,16 @@ function syncItems(){
     el.querySelector(".iline").textContent=[q>0&&c>0&&p>c?"ربح الكمية قطاعي: "+money(q*(p-c))+" ج.م":"",q>0&&c>0&&w>c?"ربح الكمية جملة: "+money(q*(w-c))+" ج.م":""].filter(Boolean).join(" · ");
     const text=loss?"✕ سعر "+(lossR?"القطاعي":"الجملة")+" أقل من سعر الشراء":old?"موجود (متاح "+old.q+")، الكمية هتتزود عليه":"";
     note.hidden=!text;note.textContent=text;note.classList.toggle("bad",loss)});
-  const t=$("itotal");if(t)t.innerHTML=`<span>إجمالي الشراء</span><b>${money(pay)} <small>ج.م</small></b>`;
+  const t=$("itotal");if(t)t.innerHTML=`<span>إجمالي الشراء (${count} صنف)</span><b>${money(pay)} <small>ج.م</small></b>`;
+}
+function addRowIfNeeded(){
+  if(!usedRow(igrid[igrid.length-1]))return;
+  igrid.push(emptyI());$("ibody").insertAdjacentHTML("beforeend",iRow(igrid[igrid.length-1],igrid.length-1));
 }
 document.addEventListener("input",e=>{const t=e.target,k=t.dataset?.c;if(!k||!t.closest("#ibody"))return;
   const r=igrid[Number(t.closest(".ir").dataset.i)];if(!r)return;
   if(["price","whole","wmin","qty","cost","min"].includes(k))t.value=digits(t.value).replace(/[^0-9.]/g,"");
-  r[k]=t.value;syncItems()});
+  r[k]=t.value;addRowIfNeeded();syncItems()});
 document.addEventListener("keydown",e=>{const t=e.target;if(e.key!=="Enter"||!t.dataset?.c)return;e.preventDefault();
   const all=[...document.querySelectorAll("#ibody input")].filter(x=>!x.closest("[hidden]"));all[all.indexOf(t)+1]?.focus()});
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
@@ -527,7 +531,7 @@ function scanItem(code){
   const items=calc(tx).items,old=items.find(i=>i.bar===code);
   let i=igrid.findIndex(r=>r.bar===code||(old&&norm(r.name)===norm(old.name)));
   if(i>=0)igrid[i].qty=String((Number(igrid[i].qty)||0)+1);
-  else{i=igrid.findIndex(r=>!usedRow(r));if(i<0)return say("احفظ الصنف ده الأول، وبعدين امسح اللي بعده");
+  else{i=igrid.findIndex(r=>!usedRow(r));if(i<0)i=igrid.push(emptyI())-1;
     Object.assign(igrid[i],old?{name:old.name,qty:"1"}:{bar:code,qty:"1"})}
   syncItems();render();
   say(old?"اتضاف "+old.name:"باركود جديد، اكتب اسم الصنف وأسعاره");
@@ -661,7 +665,7 @@ async function saveItems(){
     if(!await addMany([...recs,...moves],msg))return;
     icart=[];igrid=[];igridFor=null;draft();
     for(const [id,change] of prices)await patch(id,change,msg);
-    render();scrollTo(0,0);
+    tab="store";render();scrollTo(0,0);
   }finally{asking=false}
 
 }
@@ -1317,7 +1321,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="cd45266e75",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="813c615333",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
