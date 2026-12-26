@@ -605,7 +605,7 @@ function costForm(){
   return `<h2>مصروف</h2><form data-k="cost"><label id="notebox">النوع<select name="note" id="f-note">${costTypes().map(x=>`<option>${esc(x)}</option>`).join("")}<option value="أخرى">أخرى (اكتب نوع جديد)</option></select></label><div id="otherbox" class="own" hidden><label>اكتب نوع المصروف<input id="f-other" name="other" maxlength="40" autocomplete="off"></label><button type="button" class="alt" data-unother="1" aria-label="رجوع للقايمة">✕</button></div>${field("total","المبلغ","number","required")}<button>حفظ المصروف</button></form><h2>المصروفات</h2>`+costList();
 }
 function costList(){
-  const k=costView||"m",all=tx.filter(t=>t.k==="cost"&&!t.void),[from,to]=bestRange(all.map(t=>t.d).sort(),k,cday,cmon,cfrom,cto),L=all.filter(t=>t.d>=from&&t.d<=to),days=[...new Set(L.map(t=>t.d))].sort().reverse();
+  const k=costView||"d",all=tx.filter(t=>t.k==="cost"&&!t.void),[from,to]=bestRange(all.map(t=>t.d).sort(),k,cday,cmon,cfrom,cto),L=all.filter(t=>t.d>=from&&t.d<=to),days=[...new Set(L.map(t=>t.d))].sort().reverse();
   const types={};L.forEach(t=>{const n=t.note||"مصروف";types[n]=(types[n]||0)+t.total});const top=Object.entries(types).sort((a,b)=>b[1]-a[1]);
   const pick=k==="day"?date("cday","اليوم",from):k==="mon"?`<label>الشهر<input id="cmon" type="month" value="${from.slice(0,7)}"></label>`:k==="r"?`<div class="grid">${date("cfrom","من",from)}${date("cto","إلى",to)}</div>`:"";
   let h=`<div class="bchips">${BP.map(([x,t])=>`<button type="button" data-cp="${x}" aria-pressed="${x===k}">${t}</button>`).join("")}</div>${pick}<p><small>${from>to?"تاريخ البداية بعد تاريخ النهاية":from===to?from:"من "+from+" لحد "+to}</small></p>
@@ -1313,7 +1313,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="04e25e8bf9",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="4daf3c66a1",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
