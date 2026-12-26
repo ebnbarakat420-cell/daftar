@@ -99,6 +99,7 @@ label.check{display:flex;align-items:center;gap:10px;color:var(--ink);font-weigh
 .ihead{display:flex;justify-content:space-between;align-items:center;color:var(--brand)}.ihead button{width:auto;padding:2px 10px;background:transparent;color:var(--bad);border:1px solid var(--line)}
 .ir label{min-width:0;font-size:.8rem;color:var(--ink);font-weight:700}.ir input{padding:8px 6px;text-align:center}.ir input[data-c="name"]{text-align:right}.ir input.wrong{border:2px solid var(--bad);color:var(--bad)}
 .i3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.i3.b{grid-template-columns:1fr 1.7fr 1fr}
+#itotal{display:flex;justify-content:space-between;align-items:center;gap:8px;white-space:nowrap}#itotal b{display:inline}#itotal small{display:inline}.ir .iclear{justify-self:start;width:auto;padding:4px 10px;background:transparent;color:var(--bad);border:1px solid var(--line);font-size:.8rem}.iline{color:var(--brand)}
 .inote{margin:0;font-size:.8rem;color:var(--mute)}.inote.bad{color:var(--bad);font-weight:700}.inote[hidden],.iline:empty{display:none}.iline{margin:0;font-weight:700;text-align:left}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap">
@@ -432,10 +433,10 @@ let igrid=[],igridFor=null;
 const emptyI=()=>({name:"",price:"",qty:"",cost:"",min:"",bar:"",code:"",open:false});
 const usedRow=r=>["name","price","qty","cost","bar","code"].some(k=>String(r[k]).trim()!=="");
 const iBox=(k,label,v,extra='inputmode="decimal"')=>`<label>${label}<input data-c="${k}" value="${esc(v)}" ${extra}></label>`;
-const iRow=(r,i)=>`<div class="ir" data-i="${i}"><div class="ihead"><strong>صنف ${i+1}</strong><button type="button" data-idel="${i}">✕ مسح</button></div>${iBox("name","اسم الصنف",r.name,'list="itemnames" maxlength="60" autocomplete="off"')}<div class="i3">${iBox("price","سعر البيع",r.price)}${iBox("qty","الكمية",r.qty)}${iBox("cost","سعر الشراء",r.cost)}</div><div class="i3 b">${iBox("min","نبهني عند",r.min,'inputmode="decimal" placeholder="0"')}${iBox("bar","الباركود",r.bar,'maxlength="40" placeholder="اختياري"')}${iBox("code","الكود",r.code,'maxlength="20" placeholder="تلقائي"')}</div><p class="inote" hidden></p><p class="iline"></p></div>`;
+const iRow=(r,i)=>`<div class="ir" data-i="${i}">${iBox("name","اسم الصنف",r.name,'list="itemnames" maxlength="60" autocomplete="off"')}<div class="i3">${iBox("qty","الكمية",r.qty)}${iBox("cost","سعر الشراء",r.cost)}${iBox("price","سعر البيع",r.price)}</div><div class="i3 b">${iBox("min","نبهني عند",r.min,'inputmode="decimal" placeholder="0"')}${iBox("bar","الباركود",r.bar,'maxlength="40" placeholder="اختياري"')}${iBox("code","الكود",r.code,'maxlength="20" placeholder="تلقائي"')}</div><p class="inote" hidden></p><p class="iline"></p><button type="button" class="iclear" data-idel="${i}">✕ مسح الخانات</button></div>`;
 function newItemsForm(){
   if(igridFor!==icart){igrid=icart.map(l=>{const r=emptyI();for(const k in r)if(l[k]!==undefined&&k!=="open")r[k]=String(l[k]);return r});igridFor=icart}
-  if(!igrid.length||usedRow(igrid[igrid.length-1]))igrid.push(emptyI());
+  if(!igrid.length)igrid.push(emptyI());
   setTimeout(syncItems);
   return `<div class="invhead"><div><h2>فاتورة شراء</h2><small>${today()}</small></div><span class="invno">رقم ${nextNo("buy")}</span></div><form data-k="item"><button type="button" class="alt scanline" data-scan="new">${BARS}<span>امسح الباركود</span></button>
   <div id="ibody">${igrid.map(iRow).join("")}</div>
@@ -454,19 +455,15 @@ function syncItems(){
     const loss=c>0&&p!==null&&p<c-.005,note=el.querySelector(".inote");
     el.querySelector('[data-c="cost"]').classList.toggle("wrong",loss);el.querySelector('[data-c="price"]').classList.toggle("wrong",loss&&r.price!=="");
     el.querySelector('[data-c="price"]').placeholder=old?String(old.price):"";
-    el.querySelector(".iline").textContent=q>0&&c>0?"إجمالي الصنف: "+money(q*c)+" ج.م":"";
+    el.querySelector(".iline").textContent=q>0&&c>0&&p>c?"ربحك لو بعت الكمية كلها: "+money(q*(p-c))+" ج.م":"";
     const text=loss?"✕ سعر البيع أقل من سعر الشراء":old?"موجود (متاح "+old.q+")، الكمية هتتزود عليه":"";
     note.hidden=!text;note.textContent=text;note.classList.toggle("bad",loss)});
-  const t=$("itotal");if(t)t.innerHTML=`<span>إجمالي فاتورة الشراء (${count} صنف)</span><b>${money(pay)} <small>ج.م</small></b>`;
-}
-function addRowIfNeeded(){
-  if(!usedRow(igrid[igrid.length-1]))return;
-  igrid.push(emptyI());$("ibody").insertAdjacentHTML("beforeend",iRow(igrid[igrid.length-1],igrid.length-1));
+  const t=$("itotal");if(t)t.innerHTML=`<span>إجمالي الشراء</span><b>${money(pay)} <small>ج.م</small></b>`;
 }
 document.addEventListener("input",e=>{const t=e.target,k=t.dataset?.c;if(!k||!t.closest("#ibody"))return;
   const r=igrid[Number(t.closest(".ir").dataset.i)];if(!r)return;
   if(k==="price"||k==="qty"||k==="cost"||k==="min")t.value=digits(t.value).replace(/[^0-9.]/g,"");
-  r[k]=t.value;addRowIfNeeded();syncItems()});
+  r[k]=t.value;syncItems()});
 document.addEventListener("keydown",e=>{const t=e.target;if(e.key!=="Enter"||!t.dataset?.c)return;e.preventDefault();
   const all=[...document.querySelectorAll("#ibody input")].filter(x=>!x.closest("[hidden]"));all[all.indexOf(t)+1]?.focus()});
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
@@ -476,7 +473,7 @@ function scanItem(code){
   const items=calc(tx).items,old=items.find(i=>i.bar===code);
   let i=igrid.findIndex(r=>r.bar===code||(old&&norm(r.name)===norm(old.name)));
   if(i>=0)igrid[i].qty=String((Number(igrid[i].qty)||0)+1);
-  else{i=igrid.findIndex(r=>!usedRow(r));if(i<0)i=igrid.push(emptyI())-1;
+  else{i=igrid.findIndex(r=>!usedRow(r));if(i<0)return say("احفظ الصنف ده الأول، وبعدين امسح اللي بعده");
     Object.assign(igrid[i],old?{name:old.name,qty:"1"}:{bar:code,qty:"1"})}
   syncItems();render();
   say(old?"اتضاف "+old.name:"باركود جديد، اكتب اسم الصنف وأسعاره");
@@ -592,13 +589,13 @@ async function saveItems(){
     if(bar&&(barTaken(bar)||bars.has(bar)))return say("باركود "+name+" متسجل لصنف تاني");if(bar)bars.add(bar);
     list.push({name,code,bar,price:r2(Number(r.price)),min:Number(r.min)||0,qty,cost:r2(cost||0)});
   }
-  if(!list.length)return say("اكتب صنف في الجدول الأول");
+  if(!list.length)return say("اكتب بيانات الصنف الأول");
   if(!ready||busy)return say("استنى لحظة، البيانات لسه بتتحمل");
   const pay=r2(list.reduce((a,l)=>a+r2(l.qty*l.cost),0));
   asking=true;
   try{
     document.activeElement?.blur();
-    if(!await ask("هل أنت متأكد من حفظ فاتورة الشراء ("+list.length+" صنف)؟"+(pay?" هيتخصم "+money(pay)+" ج.م من الخزينة.":"")))return;
+    if(!await ask("هل أنت متأكد من حفظ فاتورة الشراء: "+list.map(l=>"«"+l.name+"»").join("، ")+"؟"+(pay?" هيتخصم "+money(pay)+" ج.م من الخزينة.":"")))return;
     const used=new Set([...items.map(i=>i.code),...codes]),recs=[],moves=[],prices=[],inv=newId(),no=nextNo("buy");
     for(const l of list){
       let id=l.restock;
@@ -610,7 +607,7 @@ async function saveItems(){
     if(!await addMany([...recs,...moves],msg))return;
     icart=[];igrid=[];igridFor=null;draft();
     for(const [id,price] of prices)await patch(id,{price},msg);
-    tab="store";render();scrollTo(0,0);
+    render();scrollTo(0,0);
   }finally{asking=false}
 
 }
@@ -1254,7 +1251,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="943cc85aa0",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="4bcfd6dcec",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
