@@ -1007,6 +1007,23 @@ const waNumber=p=>{const d=digits(p).replace(/\D/g,"");return d.startsWith("01")
 /* المبيعات: الفواتير واحدة واحدة بأسهم أول/سابق/لاحق/آخر */
 let salesR="today",salesI=null,salesFrom=null,salesTo=null;
 const ARW=d=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+/* آخر الحركات + البحث */
+let lq="";
+function logList(all,parties){
+  const names=Object.fromEntries(all.map(i=>[i.id,full(i)])),label={sale:"بيع",buy:"شراء",cost:"مصروف",capital:"رأس مال",item:"صنف",pay:"دفعة",debt:"دين سابق",give:"أعطيت",take:"أخذت",kcash:"كاش الكناش",adj:"تعديل كمية",open:"رصيد أول",recost:"تعديل تكلفة",sret:"مرتجع من زبون",bret:"مرتجع لمورد"},pn=Object.fromEntries(parties.map(p=>[p.id,p.name]));
+  const byId=Object.fromEntries(all.map(i=>[i.id,i])),q=norm(lq),num=/^\d+$/.test(q),inv=q.match(/^(?:رقم )?فاتوره\s*(?:رقم )?(\d+)$/),words=q.split(/\s+/);
+  const hit=t=>{const it=byId[t.item]||{};
+    if(inv)return String(t.no||"")===inv[1];
+    if(num)return [it.code,it.bar,t.no].some(v=>v!=null&&norm(String(v))===q);
+    const text=norm([label[t.k],it.name,it.code,it.bar,pn[t.party],t.note,t.cust,t.phone,t.no?"فاتورة "+t.no:""].filter(Boolean).join(" "));
+    return words.every(w=>text.includes(w))};
+  let L=[...tx].reverse().filter(t=>t.k!=="item"&&t.k!=="party"&&t.k!=="sdiff"&&t.k!=="quote");
+  if(q)L=L.filter(hit);
+  const sold=q?L.filter(t=>t.k==="sale"&&!t.void):[];
+  const head=q?`<div class="sum"><span><small>حركات</small>${L.length}</span><span><small>قطع اتباعت</small>${r2(sold.reduce((a,t)=>a+t.qty,0))}</span><span><small>بمبلغ</small>${money(sold.reduce((a,t)=>a+t.total,0))}</span></div>`:"";
+  return head+(L.slice(0,q?300:150).map(t=>`<div class="row ${t.void?"void":""}"><div>${label[t.k]} ${esc(names[t.item]||pn[t.party]||t.note||"")} ${t.k==="adj"?"من "+t.from+" إلى "+t.to:t.qty?"× "+t.qty:""}<small>${esc(t.d)}${t.k==="adj"?"":" · "+money(t.k==="recost"?t.cost:t.total)+" ج.م"} ${t.no?"· فاتورة "+t.no:""} ${t.cust?"· "+esc(t.cust):""} ${t.item&&t.note?"· "+esc(t.note):""} ${t.item&&t.party?"· "+esc(pn[t.party]||""):""} ${t.paid!==undefined&&t.paid<t.total?"· آجل "+money(t.total-t.paid):""}</small></div>${t.void?"":`${t.k==="sale"?`<button class="open" data-showinv="${esc(t.inv||t.id)}">فاتورة</button>`:""}${t.k==="sale"?`<button class="open" data-editinv="${esc(t.inv||t.id)}" data-kind="${t.k}">تعديل</button>`:""}<button data-void="${esc(t.id)}">إلغاء</button>`}</div>`).join("")||(q?"<p>مفيش حاجة بالاسم ده.</p>":"<p>لسه مفيش حركات.</p>"));
+}
+document.addEventListener("input",e=>{if(e.target.id!=="findlog")return;lq=e.target.value;const c=calc(tx);$("loglist").innerHTML=logList(c.items,c.parties)});
 function salesList(){
   const by=new Map();
   for(const t of tx){if(t.void||t.k!=="sale")continue;const id=invOf(t);if(!by.has(id))by.set(id,[]);by.get(id).push(t)}
@@ -1282,8 +1299,7 @@ function render(){
   if(tab==="best")h=bestView(s,all);
   if(tab==="cost")h=costForm();
   if(tab==="log"){
-    const names=Object.fromEntries(all.map(i=>[i.id,full(i)])),label={sale:"بيع",buy:"شراء",cost:"مصروف",capital:"رأس مال",item:"صنف",pay:"دفعة",debt:"دين سابق",give:"أعطيت",take:"أخذت",kcash:"كاش الكناش",adj:"تعديل كمية",open:"رصيد أول",recost:"تعديل تكلفة",sret:"مرتجع من زبون",bret:"مرتجع لمورد"},pn=Object.fromEntries(parties.map(p=>[p.id,p.name]));
-    h=`<h2>آخر الحركات</h2>`+([...tx].reverse().filter(t=>t.k!=="item"&&t.k!=="party"&&t.k!=="sdiff"&&t.k!=="quote").slice(0,150).map(t=>`<div class="row ${t.void?"void":""}"><div>${label[t.k]} ${esc(names[t.item]||pn[t.party]||t.note||"")} ${t.k==="adj"?"من "+t.from+" إلى "+t.to:t.qty?"× "+t.qty:""}<small>${esc(t.d)}${t.k==="adj"?"":" · "+money(t.k==="recost"?t.cost:t.total)+" ج.م"} ${t.no?"· فاتورة "+t.no:""} ${t.cust?"· "+esc(t.cust):""} ${t.item&&t.note?"· "+esc(t.note):""} ${t.item&&t.party?"· "+esc(pn[t.party]||""):""} ${t.paid!==undefined&&t.paid<t.total?"· آجل "+money(t.total-t.paid):""}</small></div>${t.void?"":`${t.k==="sale"?`<button class="open" data-showinv="${esc(t.inv||t.id)}">فاتورة</button>`:""}${t.k==="sale"?`<button class="open" data-editinv="${esc(t.inv||t.id)}" data-kind="${t.k}">تعديل</button>`:""}<button data-void="${esc(t.id)}">إلغاء</button>`}</div>`).join("")||"<p>لسه مفيش حركات.</p>")+
+    h=`<h2>آخر الحركات</h2><div class="qfind one">${findIn("findlog","ابحث باسم الصنف أو الكود أو رقم الفاتورة",lq)}</div><div id="loglist">${logList(all,parties)}</div>`+
       `<h2>نسخة احتياطية</h2><button id="copy">نسخ كل البيانات</button><textarea id="dump" rows="4" hidden readonly></textarea><button type="button" class="alt" id="hidedump" hidden>إخفاء</button>
       <h2>استرجاع نسخة</h2><form data-k="x"><label>الصق النسخة هنا<textarea id="restore" rows="4" dir="ltr"></textarea></label><button type="button" id="dorestore">استرجاع</button></form><p><small>بيرجّع الحركات الناقصة بس، ومبيمسحش حاجة من الموجود.</small></p>`;
   }
@@ -1314,7 +1330,7 @@ document.addEventListener("input",e=>{
     const now=list.find(i=>i.id===sel.value);if(now&&sel.value!==old&&priced())$("f-price").value=now.price;preview()}
   if(e.target.id==="findstock"){const q=norm(e.target.value);document.querySelectorAll("[data-n]").forEach(el=>el.hidden=!el.dataset.n.includes(q))}
 });
-document.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.target.dataset.g&&!e.target.dataset.c&&e.target.matches('#findcode,#find,#findstock,form[data-k="sale"] input,form[data-k="buy"] input,form[data-k="item"] input,form[data-k="ret"] input')){e.preventDefault();e.target.blur()}});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.target.dataset.g&&!e.target.dataset.c&&e.target.matches('#findcode,#find,#findstock,#findlog,form[data-k="sale"] input,form[data-k="buy"] input,form[data-k="item"] input,form[data-k="ret"] input')){e.preventDefault();e.target.blur()}});
 document.addEventListener("input",e=>{const k={cname:"name",cphone:"phone",cnote:"note"}[e.target.id];if(k){cust[k]=e.target.value;draft();const t=document.querySelector(`[data-cust="${k}"]`);if(t)t.textContent=CUST.find(c=>c[0]===k)[2]+(cust[k]?" ✓":" +")}
   if(e.target.id==="bname"){bsup.name=e.target.value;draft()}
   if(e.target.id==="f-freight"){bsup.freight=e.target.value;draft()}
@@ -1380,7 +1396,7 @@ document.addEventListener("click",async e=>{
   if(b.dataset.remind){const p=calc(tx).parties.find(p=>p.id===b.dataset.remind),a=$("dump");
     a.value=p.net>0?`أهلاً ${p.name}، المتبقي على حضرتك لـ${SHOP.name} هو ${money(p.net)} ج.م. شكراً لتعاملك معنا.`:`أهلاً ${p.name}، رصيد الحساب بينا ${money(Math.abs(p.net))} ج.م.`;
     try{await navigator.clipboard.writeText(a.value);say("اتنسخت. الصقها في الواتساب")}catch(_){a.hidden=false;a.select();say("انسخ النص يدوي")}}
-  if(b.dataset.tab){showMenu(false);retBuy=repFolder=false;repOpen="d";cashShow=capOpen=false;sheet=false;receipt=null;editItem=null;who=null;costView=null;bp="d";sdF="open";sdoc=null;qi=null;qq="";document.body.style.overflow="";stockF="all";salesR="today";salesI=salesFrom=salesTo=null;qf="today";qfrom=qto=repDay=null;tab=b.dataset.tab;say("");render();preview();scrollTo(0,0)}
+  if(b.dataset.tab){showMenu(false);retBuy=repFolder=false;repOpen="d";cashShow=capOpen=false;sheet=false;receipt=null;editItem=null;who=null;costView=null;bp="d";sdF="open";sdoc=null;qi=null;qq="";lq="";document.body.style.overflow="";stockF="all";salesR="today";salesI=salesFrom=salesTo=null;qf="today";qfrom=qto=repDay=null;tab=b.dataset.tab;say("");render();preview();scrollTo(0,0)}
   if(b.dataset.void){
     if(b.textContent!=="متأكد؟"){b.textContent="متأكد؟";return}
     const key=Object.keys(months).find(k=>months[k].some(t=>t.id===b.dataset.void));
@@ -1623,7 +1639,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="4abb0699f2",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="0f52d3490c",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
