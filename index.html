@@ -132,7 +132,8 @@ const say=t=>{$("msg").textContent=t;clearTimeout(msgTimer);if(t&&!/^(بيتم|�
 /* كل الأرقام تتحسب من الحركات بالترتيب، بمتوسط التكلفة المتحرك */
 const tally=(y,id,q,a,p,w)=>{const x=y.st[id]||(y.st[id]={q:0,a:0,p:0,w:0});x.q+=q;x.a+=a;x.p+=p;x.w+=w};
 function calc(list){
-  const items={},ps={},book=[],s={cash:0,sales:0,cogs:0,exp:0,capital:0,msales:0,mprofit:0,days:{}},m=today().slice(0,7),day=d=>s.days[d]||(s.days[d]={sales:0,profit:0,exp:0,buy:0,ret:0,bret:0,exps:{},inv:new Set(),items:{},st:{}});let bad=false,seq=0;
+  const items={},ps={},book=[],s={cash:0,sales:0,cogs:0,exp:0,capital:0,msales:0,mprofit:0,mdiff:0,days:{}},m=today().slice(0,7),day=d=>s.days[d]||(s.days[d]={sales:0,profit:0,diff:0,exp:0,buy:0,ret:0,bret:0,exps:{},inv:new Set(),items:{},st:{}});let bad=false,seq=0;
+  const diff=(d,v)=>{if(!v)return;day(d).diff+=v;if(d.slice(0,7)===m)s.mdiff+=v};
   for(const t of list){ if(t.void)continue;
     if(t.k==="party"){ps[t.id]={id:t.id,name:t.name,phone:t.phone,type:t.type,del:t.del,net:0,log:[]};continue}
     if(t.k==="kcash"){book.push(t);continue}
@@ -143,9 +144,9 @@ function calc(list){
     if(t.k==="debt"){if(p)move("دين قديم",sup?-t.total:t.total,true);continue}
     if(t.k==="pay"){if(p){move(sup?"أعطيت":"أخذت",sup?t.total:-t.total,true);s.cash+=sup?-t.total:t.total}continue}
     const paid=t.paid??t.total;
-    if(t.k==="item"){seq++;items[t.id]={id:t.id,code:t.code?String(t.code):String(seq),name:t.name,price:t.price,whole:t.whole||0,wmin:t.wmin||0,min:t.min,bar:t.bar||"",q:0,v:0,u:0,del:t.del};continue}
+    if(t.k==="item"){seq++;items[t.id]={id:t.id,code:t.code?String(t.code):String(seq),name:t.name,price:t.price,whole:t.whole||0,wmin:t.wmin||0,min:t.min,bar:t.bar||"",q:0,v:0,u:0,del:t.del,d:t.d};continue}
     const it=items[t.item],cur=t.d.slice(0,7)===m;
-    if(t.k==="adj"){if(it){const q=r2(it.q+t.qty);if(q<0){bad=true;continue}it.v=q?r2(t.qty<0?it.v*q/it.q:it.v+t.qty*it.u):0;it.q=q}continue}
+    if(t.k==="adj"){if(it){const q=r2(it.q+t.qty);if(q<0){bad=true;continue}const v0=it.v;it.v=q?r2(t.qty<0?it.v*q/it.q:it.v+t.qty*it.u):0;it.q=q;diff(t.d,it.v-v0)}continue}
     if(t.k==="sret"){if(it){const c=r2(t.qty*(it.q?it.v/it.q:it.u));it.q=r2(it.q+t.qty);it.v=r2(it.v+c);s.cash-=t.total;
       const y=day(t.d);y.sales-=t.total;y.profit-=t.total-c;y.ret+=t.total;y.items[t.item]=(y.items[t.item]||0)-t.qty;tally(y,t.item,-t.qty,-t.total,-(t.total-c),0);
       if(cur){s.msales-=t.total;s.mprofit-=t.total-c}}continue}
@@ -155,13 +156,15 @@ function calc(list){
     if(t.k==="capital"){s.cash+=t.total;s.capital+=t.total}
     if(t.k==="cost"){s.cash-=t.total;day(t.d).exp+=t.total;const e=day(t.d).exps,n=t.note||"أخرى";e[n]=(e[n]||0)+t.total;if(cur)s.exp+=t.total}
     if(t.k==="open"&&it){it.q=r2(it.q+t.qty);it.v=r2(it.v+t.total);it.u=it.v/it.q}
-    if(t.k==="recost"){if(it){it.u=t.cost;it.v=r2(it.q*t.cost)}continue}
+    if(t.k==="recost"){if(it){const v0=it.v;it.u=t.cost;it.v=r2(it.q*t.cost);diff(t.d,it.v-v0)}continue}
     if(t.k==="buy"&&it){it.q+=t.qty;it.v=r2(it.v+t.total);it.u=it.v/it.q;s.cash-=paid;day(t.d).buy+=t.total;if(p&&t.total>paid)move("شراء آجل",paid-t.total,false)}
     if(t.k==="sale"&&it){ if(t.qty>it.q+1e-9){bad=true;continue}
       const c=t.qty>=it.q?it.v:r2(it.v*t.qty/it.q);it.q=r2(it.q-t.qty);it.v=r2(it.v-c);s.cash+=paid;if(p&&t.total>paid)move("بيع آجل",t.total-paid,false);
       const y=day(t.d);y.sales+=t.total;y.profit+=t.total-c;y.inv.add(t.inv||t.id);y.items[t.item]=(y.items[t.item]||0)+t.qty;tally(y,t.item,t.qty,t.total,t.total-c,t.w?t.qty:0);
       if(cur){s.msales+=t.total;s.mprofit+=t.total-c} }
   }
+  /* صنف اتحذف وفيه رصيد: قيمته خسارة في فروق الجرد */
+  for(const i of Object.values(items))if(i.del&&i.v)diff(i.d,-i.v);
   return {items:Object.values(items).filter(i=>!i.del),all:Object.values(items),parties:Object.values(ps).filter(p=>!p.del),book,s,bad};
 }
 
@@ -336,7 +339,7 @@ function range(days){
 }
 const date=(id,label,v)=>`<label>${label}<input id="${id}" type="date" value="${v}"></label>`;
 function report(s,items,all){
-  const [from,to]=range(Object.keys(s.days).sort()),sum={sales:0,ret:0,profit:0,exp:0,buy:0,bret:0},inv=new Set(),sold={},exps={};
+  const [from,to]=range(Object.keys(s.days).sort()),sum={sales:0,ret:0,profit:0,diff:0,exp:0,buy:0,bret:0},inv=new Set(),sold={},exps={};
   for(const [d,y] of Object.entries(s.days)){if(d<from||d>to)continue;
     for(const k in sum)sum[k]+=y[k];y.inv.forEach(i=>inv.add(i));
     for(const [i,q] of Object.entries(y.items))sold[i]=(sold[i]||0)+q;
@@ -347,7 +350,7 @@ function report(s,items,all){
   const pickers=repOpen==="d"?date("repday","اليوم",from):repOpen==="r"?`<div class="grid">${date("repfrom","من",from)}${date("repto","إلى",to)}</div>`:"";
   const title=PERIODS.find(x=>x[0]===repOpen)[1],when=from===to?from:"من "+from+" لحد "+to;
   return `<div class="step" data-title="${title} (${when})">${pickers}<p>${from>to?"تاريخ البداية بعد تاريخ النهاية":when}</p>`+
-  [["صافي المبيعات",money(sum.sales)],["عدد الفواتير",inv.size],["مرتجع الزباين",money(sum.ret)],["مجمل الربح",money(sum.profit)],["المصروفات",money(sum.exp)],["صافي الربح",money(sum.profit-sum.exp)],["المشتريات",money(sum.buy)],["مرتجع للموردين",money(sum.bret)]].map(x=>row(...x)).join("")+
+  [["صافي المبيعات",money(sum.sales)],["عدد الفواتير",inv.size],["مرتجع الزباين",money(sum.ret)],["مجمل الربح",money(sum.profit)],["المصروفات",money(sum.exp)],["فروق الجرد (عجز أو زيادة)",money(sum.diff)],["صافي الربح",money(sum.profit-sum.exp+sum.diff)],["المشتريات",money(sum.buy)],["مرتجع للموردين",money(sum.bret)]].map(x=>row(...x)).join("")+
   `<h2>المصروفات بالنوع</h2>${Object.entries(exps).map(([n,v])=>row(esc(n),money(v))).join("")||"<p>مفيش مصروفات.</p>"}
   <h2>أكتر 5 أصناف اتباعت</h2>${top.map(([i,q])=>row(esc(names[i]||""),r2(q))).join("")||"<p>مفيش مبيعات.</p>"}
   <h2>أصناف متباعتش في المدة دي</h2>${idle.map(i=>row(esc(full(i)),"باقي "+i.q)).join("")||"<p>مفيش.</p>"}
@@ -1155,6 +1158,29 @@ const ask=q=>new Promise(done=>{
   box.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;box.remove();done(b.dataset.a==="1")});
   document.body.appendChild(box);
 });
+const choose=(q,opts)=>new Promise(done=>{
+  const box=document.createElement("div");box.id="ask";box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");
+  box.innerHTML=`<div><p>${esc(q)}</p><div class="grid" style="grid-template-columns:1fr">${opts.map(([k,t],i)=>`<button type="button" ${i?'class="alt"':""} data-a="${k}">${t}</button>`).join("")}</div></div>`;
+  box.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;box.remove();done(b.dataset.a)});
+  document.body.appendChild(box);
+});
+/* غلطة في الشراء: نصلح آخر فاتورة شراء للصنف، والخزينة تتظبط لوحدها */
+async function planFix(it,dq,cost,recost){
+  const at=tx.map(t=>!t.void&&t.k==="buy"&&t.item===it.id).lastIndexOf(true),buy=tx[at];
+  if(!buy){say("مفيش فاتورة شراء للصنف ده عشان تتصلح");return null}
+  const qty=r2(buy.qty+dq);
+  if(!(qty>0)){say("الغي فاتورة الشراء من «السجل» بدل التعديل");return null}
+  const total=r2(qty*(recost?cost:buy.total/buy.qty)),change=new Map([[buy.id,{qty,total,...(recost?{fr:0}:{}),...(buy.paid!==undefined?{paid:buy.paid>=buy.total?total:Math.min(buy.paid,total)}:{})}]]);
+  if(recost)for(const t of tx.slice(at+1))if(!t.void&&t.k==="recost"&&t.item===it.id)change.set(t.id,{void:true});
+  if(calc(tx.map(t=>change.has(t.id)?{...t,...change.get(t.id)}:t)).bad){say("مينفعش: اتباع منه أكتر من الكمية دي");return null}
+  const d=r2(total-buy.total),cash=buy.paid!==undefined&&buy.paid<buy.total?"":d>0?"\nهيتخصم من الخزينة "+money(d)+" ج.م.":d<0?"\nهيرجع للخزينة "+money(-d)+" ج.م.":"";
+  if(!await ask("هيتعدل آخر شراء لـ«"+it.name+"»"+(buy.no?" (فاتورة "+buy.no+")":"")+": "+buy.qty+" قطعة بـ"+money(buy.total)+" تبقى "+qty+" قطعة بـ"+money(total)+"."+cash+" تمام؟"))return null;
+  return change;
+}
+async function applyFix(change){
+  const keys=Object.keys(months).filter(k=>months[k].some(t=>change.has(t.id)));
+  for(const k of keys)if(!await save(k,months[k].map(t=>change.has(t.id)?{...t,...change.get(t.id)}:t),"اتصلحت فاتورة الشراء ✓"))return;
+}
 function saleView(items){
   if(gridFor!==cart){grid=cart.map(l=>({name:items.find(i=>i.id===l.item)?.name||"",item:l.item,qty:String(l.qty),price:String(l.price),manual:true}));gridFor=cart}
   if(!grid.length||grid[grid.length-1].name)grid.push(emptyRow());
@@ -1273,7 +1299,7 @@ function render(){
   const {items,all,parties,book,s}=calc(tx),stock=items.reduce((a,i)=>a+i.v,0);let h="";
   if(tab==="home"){
     const low=items.filter(i=>i.q<=i.min);
-    h=`<div class="grid"><button type="button" class="stat hero peek" id="peek" aria-pressed="${cashShow}"><small>الخزينة · ${cashShow?"دوس للإخفاء":"دوس للإظهار"}</small><b>${cashShow?money(s.cash)+" ج.م":"••••••"}</b></button>${stat("مبيعات الشهر",money(s.msales))}${stat("مجمل ربح الشهر",money(s.mprofit))}${stat("مصروفات الشهر",money(s.exp))}${stat("صافي ربح الشهر",money(s.mprofit-s.exp))}${stat("بضاعة بالتكلفة",money(stock))}${stat("ليك (الكناش)",money(owed(parties,1)))}${stat("عليك (الكناش)",money(owed(parties,-1)))}</div>`;
+    h=`<div class="grid"><button type="button" class="stat hero peek" id="peek" aria-pressed="${cashShow}"><small>الخزينة · ${cashShow?"دوس للإخفاء":"دوس للإظهار"}</small><b>${cashShow?money(s.cash)+" ج.م":"••••••"}</b></button>${stat("مبيعات الشهر",money(s.msales))}${stat("مجمل ربح الشهر",money(s.mprofit))}${stat("مصروفات الشهر",money(s.exp))}${stat("فروق الجرد (الشهر)",money(s.mdiff))}${stat("صافي ربح الشهر",money(s.mprofit-s.exp+s.mdiff))}${stat("بضاعة بالتكلفة",money(stock))}${stat("ليك (الكناش)",money(owed(parties,1)))}${stat("عليك (الكناش)",money(owed(parties,-1)))}</div>`;
     if(!items.length)h+=`<p>ابدأ من تحت: سجّل رأس المال من «رأس المال» في القايمة ⋮، وضيف أول صنف من «فاتورة شراء»، بالكمية وسعر الشراء، وبعدها «فاتورة بيع».</p>`;
     if(low.length)h+=`<h2>أصناف قربت تخلص</h2>`+low.map(i=>`<div class="row"><div>${esc(full(i))}</div><b class="low">${i.q}</b></div>`).join("");
   }
@@ -1375,11 +1401,19 @@ document.addEventListener("click",async e=>{
     if(!ready||busy)return say("استنى لحظة وحاول تاني");
     const whole=r2(Number($("iwhole").value)||0),wmin=Number($("iwmin").value)||0;
     if(whole<0||wmin<0)return say("راجع سعر الجملة");
+    let why="",fix=null;
+    if(recost||dq){
+      why=await choose("غيرت "+(dq&&recost?"الكمية والتكلفة":dq?"الكمية":"التكلفة")+". ليه؟",[["buy","كانت غلطة في فاتورة الشراء (الخزينة تتظبط)"],["inv","جرد: عجز أو زيادة أو تلف (ربح أو خسارة)"],["no","إلغاء"]]);
+      if(why==="no")return;
+      if(why==="buy"&&!(fix=await planFix(it,dq,cost,recost)))return;
+    }
     editItem=null;await patch(it.id,{code,name,price,whole,wmin,min,bar},"تم التعديل ✓");
-    if(recost)await add({k:"recost",item:it.id,cost,total:0});
-    if(dq)await add({k:"adj",item:it.id,qty:dq,from:it.q,to:q,total:0})}
+    if(fix)await applyFix(fix);
+    else{if(recost)await add({k:"recost",item:it.id,cost,total:0});
+      if(dq)await add({k:"adj",item:it.id,qty:dq,from:it.q,to:q,total:0})}}
   if(b.dataset.deli){const it=calc(tx).items.find(i=>i.id===b.dataset.deli);
-    if(b.textContent!=="متأكد؟"){b.textContent="متأكد؟";if(it.q)say("لسه فيه "+it.q+" قطعة من "+it.name+". دوس تاني للحذف");return}
+    if(it.q>0)return say("مينفعش تحذف «"+it.name+"» وفيه "+it.q+" قطعة. صفّر الكمية من «تعديل» الأول");
+    if(b.textContent!=="متأكد؟"){b.textContent="متأكد؟";return}
     await patch(it.id,{del:true},"اتحذف "+it.name)}
   if(b.dataset.edit){edit=true;render()}
   if(b.dataset.move||b.dataset.kcash){
@@ -1639,7 +1673,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="0f52d3490c",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="c6a6e87681",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
