@@ -623,7 +623,7 @@ function quoteDoc(){
     <p><button type="button" class="alt" data-qedit="${esc(receipt.id)}">تعديل العرض</button></p>`;
 }
 /* صفحة العروض: نفس تصميم المبيعات */
-let qf="all",qi=null,qfrom=null,qto=null,qq="";
+let qf="today",qi=null,qfrom=null,qto=null,qq="";
 function qList(){
   const t=today();let L=quotes();
   if(qf==="today")L=L.filter(x=>x.d===t);
@@ -1005,7 +1005,7 @@ function drawInvoice(r){
 }
 const waNumber=p=>{const d=digits(p).replace(/\D/g,"");return d.startsWith("01")?"2"+d:d.startsWith("05")?"966"+d.slice(1):d};
 /* المبيعات: الفواتير واحدة واحدة بأسهم أول/سابق/لاحق/آخر */
-let salesR="all",salesI=null,salesFrom=null,salesTo=null;
+let salesR="today",salesI=null,salesFrom=null,salesTo=null;
 const ARW=d=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 function salesList(){
   const by=new Map();
@@ -1380,7 +1380,7 @@ document.addEventListener("click",async e=>{
   if(b.dataset.remind){const p=calc(tx).parties.find(p=>p.id===b.dataset.remind),a=$("dump");
     a.value=p.net>0?`أهلاً ${p.name}، المتبقي على حضرتك لـ${SHOP.name} هو ${money(p.net)} ج.م. شكراً لتعاملك معنا.`:`أهلاً ${p.name}، رصيد الحساب بينا ${money(Math.abs(p.net))} ج.م.`;
     try{await navigator.clipboard.writeText(a.value);say("اتنسخت. الصقها في الواتساب")}catch(_){a.hidden=false;a.select();say("انسخ النص يدوي")}}
-  if(b.dataset.tab){showMenu(false);retBuy=repFolder=false;repOpen="d";cashShow=capOpen=false;sheet=false;receipt=null;editItem=null;who=null;costView=null;bp="d";sdF="open";sdoc=null;qi=null;qq="";document.body.style.overflow="";stockF="all";salesR="all";salesI=salesFrom=salesTo=null;tab=b.dataset.tab;say("");render();preview();scrollTo(0,0)}
+  if(b.dataset.tab){showMenu(false);retBuy=repFolder=false;repOpen="d";cashShow=capOpen=false;sheet=false;receipt=null;editItem=null;who=null;costView=null;bp="d";sdF="open";sdoc=null;qi=null;qq="";document.body.style.overflow="";stockF="all";salesR="today";salesI=salesFrom=salesTo=null;qf="today";qfrom=qto=repDay=null;tab=b.dataset.tab;say("");render();preview();scrollTo(0,0)}
   if(b.dataset.void){
     if(b.textContent!=="متأكد؟"){b.textContent="متأكد؟";return}
     const key=Object.keys(months).find(k=>months[k].some(t=>t.id===b.dataset.void));
@@ -1623,7 +1623,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="8601246868",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="4abb0699f2",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
