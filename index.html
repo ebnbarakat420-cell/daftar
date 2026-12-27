@@ -483,7 +483,7 @@ function supList(){
   const groups=new Map();[...L].reverse().forEach(t=>{const k=norm(t.sup);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(t)});
   return `<div class="sum"><span><small>مفتوح</small>${open.length}</span><span><small>ليك عند المورد</small>${money(sdSum(open,["short","bad"]))}</span><span><small>للمورد عندك</small>${money(sdSum(open,["over"]))}</span></div>`+
   ([...groups.values()].map(g=>{const o=g.filter(t=>!t.done);
-    return `<div class="supg"><h3>${esc(g[0].sup)}</h3>${g.map(t=>`<div class="sdl ${t.done?"done":""}"><div><span class="tag t-${t.type}">${SDT[t.type]}</span> <b>${esc(t.name)}</b> × ${t.qty}<small>${esc(t.d)}${t.ref?" · فاتورة "+esc(t.ref):""}${t.total?" · "+money(t.total)+" ج.م":""}${t.note?" · "+esc(t.note):""}${t.done?" · اتسوّت "+esc(t.doneDate||""):""}</small></div><div class="acts"><button type="button" data-sddone="${esc(t.id)}">${t.done?"رجّعها مفتوحة":"✓ اتسوّت"}</button><button type="button" data-sddel="${esc(t.id)}">حذف</button></div></div>`).join("")}
+    return `<div class="supg"><h3>${esc(g[0].sup)}</h3>${g.map(t=>`<div class="sdl ${t.done?"done":""}"><div><span class="tag t-${t.type}">${SDT[t.type]}</span> <b>${esc(t.name)}</b> × ${t.qty}<small>${esc(t.d)}${t.ref?" · فاتورة "+esc(t.ref):""}${t.total?" · "+money(t.total)+" ج.م":""}${t.note?" · "+esc(t.note):""}${t.done?" · اتسوّت "+esc(t.doneDate||""):""}</small></div><div class="acts"><button type="button" data-sddone="${esc(t.id)}">${t.done?"رجّعها مفتوحة":"✓ اتسوّت"}</button><button type="button" data-sdedit="${esc(t.id)}">✏️ تعديل</button><button type="button" data-sddel="${esc(t.id)}">حذف</button></div></div>`).join("")}
     ${o.length?`<button type="button" class="save" data-sdsend="${esc(o.map(t=>t.id).join(","))}">📤 إرسال للمورد</button>`:""}</div>`}).join("")||"<p>مفيش حاجة هنا ✓</p>")+
   `<textarea id="dump" rows="8" hidden readonly></textarea><button type="button" class="alt" id="hidedump" hidden>إخفاء</button>`;
 }
@@ -493,22 +493,51 @@ function supView(items,parties){
   const no=new Set(tx.filter(t=>t.k==="sdiff").map(t=>t.batch||t.sup+t.d)).size+1;
   const chips=[["sdsup","المورد",sd.sup],["sdphone","التليفون",sd.phone],["sdref","فاتورته",sd.ref],["sddate","التاريخ",sd.date]];
   setTimeout(sdTotals);
-  return `<div class="invhead"><div><h2>فروق المورد</h2><small>${sd.date||today()}</small></div><span class="invno">رقم ${no}</span></div>
+  return `<div class="invhead"><div><h2>${sd.edit?"تعديل فروق المورد":"فروق المورد"}</h2><small>${sd.date||today()}</small></div>${sd.edit?`<button type="button" class="alt" data-sdcancel="1" style="width:auto">إلغاء التعديل</button>`:`<span class="invno">رقم ${no}</span>`}</div>
   <form data-k="x" id="sdform">${optBar(chips)}${optBox("sdsup",sdIn("sup","اسم المورد",sd.sup,'list="sdnames" maxlength="40" autocomplete="off"'))}${optBox("sdphone",sdIn("phone","تليفون المورد (للواتساب)",sd.phone,'inputmode="tel" maxlength="20"'))}${optBox("sdref",sdIn("ref","رقم فاتورة المورد",sd.ref,'maxlength="20"'))}${optBox("sddate",sdIn("date","تاريخ الاستلام",sd.date||today(),'type="date"'))}
   <button type="button" class="alt scanline" data-scan="sdiff">${BARS}<span>امسح الباركود</span></button>
   <div class="seg three">${Object.entries(SDT).map(([k,t])=>`<button type="button" data-sdt="${k}" class="t-${k}" aria-pressed="${sdType===k}">${t}</button>`).join("")}</div>
   <div class="sheetgrid"><div class="gr sg head"><span>الصنف</span><span>النوع</span><span>الكمية</span><span>السعر</span><span>المجموع</span><span></span></div><div id="sdbody">${sd.rows.map(sdRow).join("")}</div></div>
   <datalist id="sdnames">${names.map(n=>`<option value="${esc(n)}"></option>`).join("")}</datalist><datalist id="sditems">${items.map(i=>`<option value="${esc(i.name)}"></option>`).join("")}</datalist>
   <div id="sdtotal" class="totalbar" aria-live="polite"></div>
-  <button type="button" class="save" data-sdsave="1">حفظ الفروق</button><p><small>للمتابعة بس، مبتغيرش المخزون ولا الخزينة.</small></p></form>
+  <button type="button" class="save" data-sdsave="1">${sd.edit?"حفظ التعديل":"حفظ الفروق"}</button><p><small>للمتابعة بس، مبتغيرش المخزون ولا الخزينة.</small></p></form>
   <h2>المتابعة</h2><div class="seg three">${[["open","لسه مفتوحة"],["done","اتسوّت"],["all","الكل"]].map(([k,t])=>`<button type="button" data-sdf="${k}" aria-pressed="${sdF===k}">${t}</button>`).join("")}</div>
   ${searchBox("findsup","بحث","اسم المورد أو الصنف",`value="${esc(sdQ)}"`)}<div id="suplist">${supList()}</div>`;
 }
+/* تعديل فروق محفوظة: تتفتح في نفس الجدول فوق */
+const blankSd=()=>({sup:"",phone:"",ref:"",date:"",rows:[emptyS()]});
+function startSdEdit(id){
+  const t=tx.find(x=>x.id===id&&!x.void);if(!t)return;
+  const L=tx.filter(x=>x.k==="sdiff"&&!x.void&&!!x.done===!!t.done&&norm(x.sup)===norm(t.sup));
+  const stash=sd.edit?sd.edit.stash:sd,ref=L.find(x=>x.ref)?.ref||"",date=t.d;
+  sd={sup:t.sup,phone:L.find(x=>x.phone)?.phone||"",ref,date,rows:L.map(x=>({id:x.id,name:x.name,type:x.type,qty:String(x.qty),price:x.price?String(x.price):"",note:x.note||""})),edit:{ids:L.map(x=>x.id),ref,date,stash}};
+  custOpen={};sdKeep();say("");render();scrollTo(0,0);
+  document.querySelector(`#sdbody [data-si="${L.findIndex(x=>x.id===id)}"] [data-s="qty"]`)?.focus({preventScroll:true});
+}
+function endSdEdit(){sd=sd.edit?.stash||blankSd();custOpen={};sdKeep()}
+async function saveSdEdit(rows,sup){
+  const e=sd.edit,old=tx.filter(t=>e.ids.includes(t.id)&&!t.void);
+  if(!old.length){endSdEdit();render();return say("الفروق دي اتحذفت من قبل")}
+  if(!ready||busy)return say("استنى لحظة وحاول تاني");
+  const gone=old.filter(t=>!rows.some(r=>r.id===t.id)).length;
+  if(!await ask("هل أنت متأكد من حفظ التعديل؟"+(gone?" هيتحذف "+gone+" صنف.":"")))return;
+  const fields=r=>({sup,phone:sd.phone.trim(),name:r.name.trim(),type:r.type,qty:r2(Number(r.qty)),price:r2(Number(r.price)||0),total:r2(Number(r.qty)*(Number(r.price)||0)),note:r.note.trim(),...(sd.ref!==e.ref?{ref:sd.ref.trim()}:{}),...(sd.date&&sd.date!==e.date?{d:sd.date}:{})});
+  const change=new Map(old.map(t=>{const r=rows.find(x=>x.id===t.id);return [t.id,r?fields(r):{void:true}]}));
+  const added=rows.filter(r=>!old.some(t=>t.id===r.id)).map(r=>({id:newId(),k:"sdiff",batch:old[0].batch||old[0].id,done:old[0].done||0,ref:sd.ref.trim(),...fields(r),d:sd.date||old[0].d}));
+  const now="m-"+today().slice(0,7),keys=new Set(Object.keys(months).filter(k=>months[k].some(t=>change.has(t.id))));if(added.length)keys.add(now);
+  for(const k of keys){const list=(months[k]||[]).map(t=>change.has(t.id)?{...t,...change.get(t.id)}:t);if(k===now)list.push(...added);
+    if(!await save(k,list,"اتعدّلت ✓"))return}
+  const ids=[...old.filter(t=>rows.some(r=>r.id===t.id)),...added].map(t=>t.id);
+  endSdEdit();render();scrollTo(0,0);
+  if(await ask("اتعدّلت ✓ عاوز تبعتها للمورد؟")){sdoc={ids};say("");render();$("inv").scrollTop=0}
+}
 async function saveDiffs(){
+  if(asking)return;
   const rows=sd.rows.filter(usedS),sup=sd.sup.trim();
   if(!rows.length)return say("اكتب صنف الأول");
   if(!sup){custOpen={sdsup:true};render();document.querySelector('#sdform [data-s="sup"]')?.focus();return say("اكتب اسم المورد")}
   for(const r of rows){if(!r.name.trim())return say("فيه سطر من غير اسم صنف");if(!(Number(r.qty)>0))return say("اكتب كمية "+r.name)}
+  if(sd.edit){asking=true;try{await saveSdEdit(rows,sup)}finally{asking=false}return}
   const when=sd.date||today();
   const made=rows.map(()=>newId());
   if(!await addMany(rows.map((r,i)=>({id:made[i],k:"sdiff",batch:made[0],sup,phone:sd.phone.trim(),ref:sd.ref.trim(),name:r.name.trim(),type:r.type,qty:r2(Number(r.qty)),price:r2(Number(r.price)||0),total:r2(Number(r.qty)*(Number(r.price)||0)),note:r.note.trim(),done:0,d:when})),"تم حفظ الفروق ✓"))return;
@@ -529,6 +558,8 @@ document.addEventListener("click",async e=>{const b=e.target.closest("button");i
   if(d.sdt){sdType=d.sdt;sd.rows.forEach(r=>{if(!usedS(r))r.type=sdType});sdKeep();const y=scrollY;render();scrollTo(0,y)}
   if(d.sdrm!==undefined){sd.rows.splice(Number(d.sdrm),1);sdKeep();const y=scrollY;render();scrollTo(0,y)}
   if(d.sdsave)saveDiffs();
+  if(d.sdedit)startSdEdit(d.sdedit);
+  if(d.sdcancel){endSdEdit();say("");render();scrollTo(0,0)}
   if(d.sdf){sdF=d.sdf;const y=scrollY;render();scrollTo(0,y)}
   if(d.sddone){const t=tx.find(x=>x.id===d.sddone),y=scrollY;await patch(d.sddone,{done:t.done?0:1,doneDate:t.done?"":today()},t.done?"رجعت مفتوحة":"اتسوّت ✓");scrollTo(0,y)}
   if(d.sddel){if(b.textContent!=="متأكد؟"){b.textContent="متأكد؟";return}const y=scrollY;await patch(d.sddel,{void:true},"اتحذف");scrollTo(0,y)}
@@ -1483,7 +1514,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="cfe55d3c22",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="a79783df7d",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
