@@ -645,9 +645,10 @@ function qParts(){
   if(!q)return ["",h+"<p>مفيش عروض أسعار هنا. اعمل عرض من «فاتورة بيع» بزرار «حفظ كعرض سعر».</p>"];
   let top="";
   const nav=(k,label,d,off)=>`<button type="button" class="alt" data-qn="${k}" ${off?"disabled":""}>${ARW(d)}<span>${label}</span></button>`;
-  const state=q.sold?`<p style="margin:6px 0"><span class="tag t-over">اتحول لفاتورة ${q.soldNo||""}</span></p>`:"";
+  const sold=!!q.sold&&tx.some(t=>!t.void&&t.k==="sale"&&invOf(t)===q.sold);
+  const state=sold?`<p style="margin:6px 0"><span class="tag t-over">اتحول لفاتورة ${q.soldNo||""}</span></p>`:"";
   const act=(k,label,path,cls="")=>`<button type="button" class="${cls}" data-${k}="${esc(q.id)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg><span>${label}</span></button>`;
-  top+=`<div class="qacts">${act("qshow","إرسال","M22 2L11 13M22 2l-7 20-4-9-9-4z")}${act("qedit","تعديل","M4 20h4L19 9l-4-4L4 16zM14 6l4 4")}${q.sold?"":act("qsell","فاتورة","M6 3h12v18l-3-2-3 2-3-2-3 2zM9 9h6M9 13h6")}${act("qdel","حذف","M4 7h16M10 3h4M6 7l1 14h10l1-14","danger")}</div>`;
+  top+=`<div class="qacts">${act("qshow","إرسال","M22 2L11 13M22 2l-7 20-4-9-9-4z")}${act("qedit","تعديل","M4 20h4L19 9l-4-4L4 16zM14 6l4 4")}${sold?"":act("qsell","فاتورة","M6 3h12v18l-3-2-3 2-3-2-3 2zM9 9h6M9 13h6")}${act("qdel","حذف","M4 7h16M10 3h4M6 7l1 14h10l1-14","danger")}</div>`;
   top+=`<div class="pager qpager">${nav("first","أول","M7 6l6 6-6 6M13 6l6 6-6 6",n===0)}${nav("prev","سابق","M9 6l6 6-6 6",n===0)}<strong aria-live="polite">${n+1} / ${L.length}</strong>${nav("next","لاحق","M15 6l-6 6 6 6",n===L.length-1)}${nav("last","آخر","M17 6l-6 6 6 6M11 6l-6 6 6 6",n===L.length-1)}</div>`;
   return [top,h+`<div class="step"><div class="it-top"><strong>عرض سعر رقم ${q.no}</strong><span>${esc(q.d)}</span></div>${state}${q.cust||q.phone?`<small>العميل: ${esc([q.cust,q.phone].filter(Boolean).join(" · "))}</small>`:""}${q.note?`<small>ملاحظة: ${esc(q.note)}</small>`:""}
     <table style="margin:10px 0"><thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>المجموع</th></tr></thead><tbody>${q.lines.map(l=>`<tr><td>${esc(l.name)}<small> (${esc(l.code)})</small></td><td>${l.qty}</td><td>${money(l.price)}</td><td>${money(l.qty*l.price)}</td></tr>`).join("")}</tbody><tfoot><tr><td colspan="3">الإجمالي</td><td>${money(q.total)}</td></tr></tfoot></table>
@@ -709,6 +710,7 @@ async function replaceInvoice(recs){
   let put=false;
   const list=months[key].flatMap(t=>{if(!old.has(t.id))return [t];const add=put?[]:recs.map(r=>({id:newId(),d:editing.d,...r}));put=true;return [...add,{...t,void:true}]});
   if(calc(Object.keys(months).sort().flatMap(k=>k===key?list:months[k])).bad){say("مينفعش: الكمية مش هتكفي البيع اللي بعدها");return false}
+  if(!overReturned(tx)&&overReturned(Object.keys(months).sort().flatMap(k=>k===key?list:months[k]))){say("مينفعش: الكمية هتبقى أقل من المرتجع المتسجل");return false}
   return save(key,list,"تم تعديل الفاتورة ✓");
 }
 
@@ -1052,11 +1054,18 @@ function logList(all,parties){
     return words.every(w=>text.includes(w))};
   let L=[...tx].reverse().filter(t=>t.k!=="item"&&t.k!=="party"&&t.k!=="sdiff"&&t.k!=="quote");
   if(q)L=L.filter(hit);
-  const sold=q?L.filter(t=>t.k==="sale"&&!t.void):[];
-  const head=q?`<div class="sum"><span><small>حركات</small>${L.length}</span><span><small>قطع اتباعت</small>${r2(sold.reduce((a,t)=>a+t.qty,0))}</span><span><small>بمبلغ</small>${money(sold.reduce((a,t)=>a+t.total,0))}</span></div>`:"";
+  const sold=q?L.filter(t=>(t.k==="sale"||t.k==="sret")&&!t.void):[],sg=t=>t.k==="sale"?1:-1;
+  const head=q?`<div class="sum"><span><small>حركات</small>${L.length}</span><span><small>قطع اتباعت</small>${r2(sold.reduce((a,t)=>a+sg(t)*t.qty,0))}</span><span><small>بمبلغ</small>${money(sold.reduce((a,t)=>a+sg(t)*t.total,0))}</span></div>`:"";
   return head+(L.slice(0,q?300:150).map(t=>`<div class="row ${t.void?"void":""}"><div>${label[t.k]} ${esc(names[t.item]||pn[t.party]||t.note||"")} ${t.k==="adj"?(t.dmg?(t.qty<0?"عجز ":"زيادة "):"")+"من "+t.from+" إلى "+t.to:t.qty?"× "+t.qty:""}<small>${esc(t.d)}${t.k==="adj"?"":" · "+money(t.k==="recost"?t.cost:t.total)+" ج.م"} ${t.no?"· فاتورة "+t.no:""} ${t.cust?"· "+esc(t.cust):""} ${t.item&&t.note?"· "+esc(t.note):""} ${t.item&&t.party?"· "+esc(pn[t.party]||""):""} ${t.paid!==undefined&&t.paid<t.total?"· آجل "+money(t.total-t.paid):""}</small></div>${t.void?"":`${t.k==="sale"?`<button class="open" data-showinv="${esc(t.inv||t.id)}">فاتورة</button>`:""}${t.k==="sale"?`<button class="open" data-editinv="${esc(t.inv||t.id)}" data-kind="${t.k}">تعديل</button>`:""}${t.k==="buy"?`<button class="open" data-editbuy="${esc(t.id)}">تعديل</button>`:""}<button data-void="${esc(t.id)}">إلغاء</button>`}</div>`).join("")||(q?"<p>مفيش حاجة بالاسم ده.</p>":"<p>لسه مفيش حركات.</p>"));
 }
 document.addEventListener("input",e=>{if(e.target.id!=="findlog")return;lq=e.target.value;const c=calc(tx);$("loglist").innerHTML=logList(c.items,c.parties)});
+/* المرتجع في نفس مدة صفحة المبيعات */
+function salesReturns(){
+  const t=today(),from=salesFrom||t,to=salesTo||t;
+  return r2(tx.filter(x=>!x.void&&x.k==="sret"&&(salesR==="all"||(salesR==="today"?x.d===t:x.d>=from&&x.d<=to))).reduce((a,x)=>a+x.total,0));
+}
+/* مينفعش المرتجع يبقى أكتر من اللي اتباع */
+function overReturned(list){const n={};for(const t of list)if(!t.void&&(t.k==="sale"||t.k==="sret"))n[t.item]=(n[t.item]||0)+(t.k==="sale"?t.qty:-t.qty);return Object.values(n).some(v=>v<-1e-9)}
 function salesList(){
   const by=new Map();
   for(const t of tx){if(t.void||t.k!=="sale")continue;const id=invOf(t);if(!by.has(id))by.set(id,[]);by.get(id).push(t)}
@@ -1071,7 +1080,7 @@ function salesView(all){
   const n=salesI===null?L.length-1:Math.max(0,Math.min(salesI,L.length-1)),v=L[n];
   let h=`<div class="invhead"><h2>المبيعات</h2></div><div class="qfind one">${pickSel("speriod","المدة",[["today","اليوم"],["all","كامل المدة"],["range","من - إلى"]],salesR)}</div>`;
   if(salesR==="range")h+=`<div class="grid" style="margin-bottom:10px"><label>من<input type="date" id="salesfrom" value="${salesFrom||t}"></label><label>إلى<input type="date" id="salesto" value="${salesTo||t}"></label></div>`;
-  h+=`<div class="sum two-sum"><span><small>عدد الفواتير</small>${L.length}</span><span><small>إجمالي المبيعات</small>${money(L.reduce((a,x)=>a+x.total,0))}</span></div>`;
+  h+=`<div class="sum two-sum"><span><small>عدد الفواتير</small>${L.length}</span><span><small>إجمالي المبيعات</small>${money(L.reduce((a,x)=>a+x.total,0))}</span></div>${salesReturns()?`<div class="sum two-sum"><span><small>مرتجع الزباين</small>${money(salesReturns())}</span><span><small>صافي المبيعات</small>${money(L.reduce((a,x)=>a+x.total,0)-salesReturns())}</span></div>`:""}`;
   if(!v)return h+"<p>مفيش فواتير بيع في المدة دي.</p>";
   const nav=(k,label,d,off)=>`<button type="button" class="alt" data-sn="${k}" ${off?"disabled":""}>${ARW(d)}<span>${label}</span></button>`;
   h+=`<div class="pager">${nav("first","أول","M7 6l6 6-6 6M13 6l6 6-6 6",n===0)}${nav("prev","سابق","M9 6l6 6-6 6",n===0)}<strong aria-live="polite">${n+1} / ${L.length}</strong>${nav("next","لاحق","M15 6l-6 6 6 6",n===L.length-1)}${nav("last","آخر","M17 6l-6 6 6 6M11 6l-6 6 6 6",n===L.length-1)}</div>`;
@@ -1539,6 +1548,7 @@ document.addEventListener("click",async e=>{
     const key=Object.keys(months).find(k=>months[k].some(t=>t.id===b.dataset.void));
     const list=months[key].map(t=>t.id===b.dataset.void?{...t,void:true}:t);
     if(calc(Object.keys(months).sort().flatMap(k=>k===key?list:months[k])).bad)return say("مينفعش: البضاعة دي اتباع منها. الغي البيع الأول");
+    if(!overReturned(tx)&&overReturned(withChange(tx,new Map([[b.dataset.void,{void:true}]]))))return say("مينفعش: البيع ده عليه مرتجع. الغي المرتجع الأول من «السجل»");
     if(ready&&!busy)await save(key,list,"تم الإلغاء");
   }
   if(b.dataset.trmode){tr.mode=b.dataset.trmode;trSave();render()}
@@ -1776,7 +1786,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="4ee89eb84d",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="b591d06494",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
