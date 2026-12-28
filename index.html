@@ -135,7 +135,10 @@ function calc(list){
   const items={},ps={},book=[],s={cash:0,sales:0,cogs:0,exp:0,capital:0,msales:0,mprofit:0,mdiff:0,own:0,opening:0,stock0:0,skipped:0,lost:0,days:{}},m=today().slice(0,7),day=d=>s.days[d]||(s.days[d]={sales:0,profit:0,diff:0,exp:0,buy:0,ret:0,bret:0,exps:{},inv:new Set(),items:{},st:{}});let bad=false,seq=0;
   const diff=(d,v)=>{if(!v)return;day(d).diff+=v;if(d.slice(0,7)===m)s.mdiff+=v};
   for(const t of list)if(!t.void&&t.k==="party")ps[t.id]={id:t.id,name:t.name,phone:t.phone,type:t.type,del:t.del,net:0,log:[]};
-  for(const t of list){ if(t.void)continue;
+  /* تفصيل الخزينة: كل حركة غيرت الخزينة بكام */
+  const cf={};let last=null,was=0;
+  const flush=()=>{const v=s.cash-was;was=s.cash;if(!last||Math.abs(v)<.001)return;const k=last.k,n=k==="capital"?"رأس المال":k==="sale"?"البيع (الكاش والمقدم)":k==="buy"?"المشتريات المدفوعة":k==="cost"?"المصروفات":k==="kcash"?(v>0?"حطيت في الخزينة":"سحبت لنفسك"):k==="sret"?"مرتجع رجعت فلوسه لزبون":k==="bret"?"مرتجع قبضت تمنه من مورد":k==="cnt"?"فرق عد الخزينة":v>0?"قبضت من الناس (الكناش)":"دفعت للناس (الكناش)";cf[n]=r2((cf[n]||0)+v)};
+  for(const t of list){ flush();last=t; if(t.void)continue;
     if(t.k==="party")continue;
     if(t.k==="kcash"){book.push(t);const v=t.dir==="in"?t.total:-t.total;s.cash+=v;s.own+=v;continue}
     if(t.k==="cnt"){s.cash+=t.total;diff(t.d,t.total);continue}
@@ -165,6 +168,7 @@ function calc(list){
       const y=day(t.d);y.sales+=t.total;y.profit+=t.total-c;y.inv.add(t.inv||t.id);y.items[t.item]=(y.items[t.item]||0)+t.qty;tally(y,t.item,t.qty,t.total,t.total-c,t.w?t.qty:0);
       if(cur){s.msales+=t.total;s.mprofit+=t.total-c} }
   }
+  flush();s.cf=cf;
   /* صنف اتحذف وفيه رصيد: قيمته خسارة في فروق الجرد */
   for(const i of Object.values(items))if(i.del&&i.v)diff(i.d,-i.v);
   return {items:Object.values(items).filter(i=>!i.del),all:Object.values(items),parties:Object.values(ps).filter(p=>!p.del),everyone:Object.values(ps),book,s,bad};
@@ -1367,6 +1371,7 @@ function balView(c){
   const b=balance(c),rows=l=>l.map(([k,v])=>`<div class="row"><div>${k}</div><b class="${v<0?"low":""}">${money(v)}</b></div>`).join("");
   return `<h2>الميزان</h2><div class="verdict ${b.ok?"ok":"no"}">${b.ok?"✓ الحسابات مظبوطة":"✕ فيه فرق "+money(b.gap)+" ج.م"}</div>
   ${b.warn.map(w=>`<p class="lossmsg">${esc(w)}</p>`).join("")}
+  <h3>الخزينة فيها إيه</h3>${rows(Object.entries(c.s.cf))}<div class="row"><div><b>اللي في الخزينة</b></div><b>${money(c.s.cash)}</b></div>
   <h3>فلوسك جت منين</h3>${rows(b.from)}<div class="row"><div><b>المجموع</b></div><b>${money(b.A)}</b></div>
   <h3>فلوسك فين دلوقتي</h3>${rows(b.now)}<div class="row"><div><b>المجموع</b></div><b>${money(b.B)}</b></div>
   <h3>عد الخزينة</h3><form data-k="x"><p><small>عد الفلوس اللي معاك واكتبها. أي عجز أو زيادة هيتسجل لوحده.</small></p>${inp("realcash","الفلوس اللي معاك دلوقتي","number")}<button type="button" class="save" id="docount">سجل العد</button></form>`;
@@ -1786,7 +1791,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="b591d06494",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="37ed1ad4dc",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
