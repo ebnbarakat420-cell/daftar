@@ -133,7 +133,7 @@ const say=t=>{$("msg").textContent=t;clearTimeout(msgTimer);if(t&&!/^(بيتم|�
 const tally=(y,id,q,a,p,w)=>{const x=y.st[id]||(y.st[id]={q:0,a:0,p:0,w:0});x.q+=q;x.a+=a;x.p+=p;x.w+=w};
 function calc(list){
   const items={},ps={},book=[],s={cash:0,sales:0,cogs:0,exp:0,capital:0,msales:0,mprofit:0,mdiff:0,own:0,opening:0,stock0:0,skipped:0,lost:0,days:{}},m=today().slice(0,7),day=d=>s.days[d]||(s.days[d]={sales:0,profit:0,diff:0,exp:0,buy:0,ret:0,bret:0,exps:{},inv:new Set(),items:{},st:{}});let bad=false,seq=0;
-  const diff=(d,v)=>{if(!v)return;day(d).diff+=v;if(d.slice(0,7)===m)s.mdiff+=v};
+  const dl=[];const diff=(d,v,gone)=>{if(!v)return;if(Math.abs(v)>.004){const t=gone?null:last,n=gone||items[t.item]?.name||"";dl.push({d,v:r2(v),why:gone?"صنف اتحذف «"+n+"»":t.k==="cnt"?"عد الخزينة":t.k==="recost"?"تعديل سعر قديم «"+n+"»":t.dmg?"جرد «"+n+"»":"تعديل كمية قديم «"+n+"»"})}day(d).diff+=v;if(d.slice(0,7)===m)s.mdiff+=v};
   for(const t of list)if(!t.void&&t.k==="party")ps[t.id]={id:t.id,name:t.name,phone:t.phone,type:t.type,del:t.del,net:0,log:[]};
   /* تفصيل الخزينة: كل حركة غيرت الخزينة بكام */
   const cf={};let last=null,was=0;
@@ -170,7 +170,8 @@ function calc(list){
   }
   flush();s.cf=cf;
   /* صنف اتحذف وفيه رصيد: قيمته خسارة في فروق الجرد */
-  for(const i of Object.values(items))if(i.del&&i.v)diff(i.d,-i.v);
+  for(const i of Object.values(items))if(i.del&&i.v)diff(i.d,-i.v,i.name);
+  s.dl=dl;
   return {items:Object.values(items).filter(i=>!i.del),all:Object.values(items),parties:Object.values(ps).filter(p=>!p.del),everyone:Object.values(ps),book,s,bad};
 }
 
@@ -356,7 +357,7 @@ function report(s,items,all){
   const pickers=repOpen==="d"?date("repday","اليوم",from):repOpen==="r"?`<div class="grid">${date("repfrom","من",from)}${date("repto","إلى",to)}</div>`:"";
   const title=PERIODS.find(x=>x[0]===repOpen)[1],when=from===to?from:"من "+from+" لحد "+to;
   return `<div class="step" data-title="${title} (${when})">${pickers}<p>${from>to?"تاريخ البداية بعد تاريخ النهاية":when}</p>`+
-  [["صافي المبيعات",money(sum.sales)],["عدد الفواتير",inv.size],["مرتجع الزباين",money(sum.ret)],["مجمل الربح",money(sum.profit)],["المصروفات",money(sum.exp)],["عجز وزيادة",money(sum.diff)],["صافي الربح",money(sum.profit-sum.exp+sum.diff)],["المشتريات",money(sum.buy)],["مرتجع للموردين",money(sum.bret)]].map(x=>row(...x)).join("")+
+  [["صافي المبيعات",money(sum.sales)],["عدد الفواتير",inv.size],["مرتجع الزباين",money(sum.ret)],["مجمل الربح",money(sum.profit)],["المصروفات",money(sum.exp)],[azw(sum.diff),money(Math.abs(sum.diff))],["صافي الربح",money(sum.profit-sum.exp+sum.diff)],["المشتريات",money(sum.buy)],["مرتجع للموردين",money(sum.bret)]].map(x=>row(...x)).join("")+
   `<h2>المصروفات بالنوع</h2>${Object.entries(exps).map(([n,v])=>row(esc(n),money(v))).join("")||"<p>مفيش مصروفات.</p>"}
   <h2>أكتر 5 أصناف اتباعت</h2>${top.map(([i,q])=>row(esc(names[i]||""),r2(q))).join("")||"<p>مفيش مبيعات.</p>"}
   <h2>أصناف متباعتش في المدة دي</h2>${idle.map(i=>row(esc(full(i)),"باقي "+i.q)).join("")||"<p>مفيش.</p>"}
@@ -1357,9 +1358,10 @@ async function copyText(text,box="dump",hide="hidedump"){
 
 const owed=(ps,sign)=>ps.reduce((a,p)=>a+Math.max(0,sign*p.net),0);
 /* الميزان: كل جنيه دخل لازم يبقى موجود في خانة */
+const azw=v=>v<0?"عجز":"زيادة";
 function balance(c){
   const days=Object.values(c.s.days),sum=k=>r2(days.reduce((a,y)=>a+y[k],0)),s=c.s;
-  const from=[["رأس المال",s.capital],["ربح البيع",sum("profit")],["المصروفات",-sum("exp")],["عجز وزيادة",sum("diff")],["سحب وإيداع شخصي",s.own],["ديون قديمة",s.opening],["بضاعة أول المدة",s.stock0]].map(([l,v])=>[l,r2(v)]);
+  const from=[["رأس المال",s.capital],["ربح البيع",sum("profit")],["المصروفات",-sum("exp")],[azw(sum("diff")),sum("diff")],["سحب وإيداع شخصي",s.own],["ديون قديمة",s.opening],["بضاعة أول المدة",s.stock0]].map(([l,v])=>[l,r2(v)]);
   const now=[["الخزينة",r2(s.cash)],["البضاعة بالتكلفة",r2(c.items.reduce((a,i)=>a+i.v,0))],["ليك عند الناس",r2(owed(c.everyone,1))],["عليك للناس",-r2(owed(c.everyone,-1))]];
   const A=r2(from.reduce((a,x)=>a+x[1],0)),B=r2(now.reduce((a,x)=>a+x[1],0)),gap=r2(B-A),warn=[];
   if(s.skipped)warn.push("فيه "+s.skipped+" سطر بيع كميته أكبر من الموجود، ومش محسوب. راجع «السجل».");
@@ -1371,6 +1373,7 @@ function balView(c){
   const b=balance(c),rows=l=>l.map(([k,v])=>`<div class="row"><div>${k}</div><b class="${v<0?"low":""}">${money(v)}</b></div>`).join("");
   return `<h2>الميزان</h2><div class="verdict ${b.ok?"ok":"no"}">${b.ok?"✓ الحسابات مظبوطة":"✕ فيه فرق "+money(b.gap)+" ج.م"}</div>
   ${b.warn.map(w=>`<p class="lossmsg">${esc(w)}</p>`).join("")}
+  ${c.s.dl.length?`<h3 id="dlist">الزيادة والعجز جم منين</h3>`+[...c.s.dl].reverse().map(x=>`<div class="row"><div>${azw(x.v)} · ${esc(x.why)}<small>${esc(x.d)}</small></div><b class="${x.v<0?"low":"good"}">${money(Math.abs(x.v))}</b></div>`).join(""):""}
   <h3>الخزينة فيها إيه</h3>${rows(Object.entries(c.s.cf))}<div class="row"><div><b>اللي في الخزينة</b></div><b>${money(c.s.cash)}</b></div>
   <h3>فلوسك جت منين</h3>${rows(b.from)}<div class="row"><div><b>المجموع</b></div><b>${money(b.A)}</b></div>
   <h3>فلوسك فين دلوقتي</h3>${rows(b.now)}<div class="row"><div><b>المجموع</b></div><b>${money(b.B)}</b></div>
@@ -1384,6 +1387,7 @@ async function countCash(){
 }
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
   if(b.id==="docount")countCash();
+  if(b.id==="godiff"){tab="bal";say("");render();$("dlist")?.scrollIntoView()}
   if(b.id==="gobal"){tab="bal";say("");render();scrollTo(0,0)}});
 const word=p=>p.net>0?"ليك عنده":p.net<0?"ليه عندك":"الحساب خالص";
 const tone=v=>v>0?"low":"good";
@@ -1424,7 +1428,7 @@ function render(){
   const {items,all,parties,book,s}=calc(tx),stock=items.reduce((a,i)=>a+i.v,0);let h="";
   if(tab==="home"){
     const low=items.filter(i=>i.q<=i.min);
-    h=`<div class="grid"><button type="button" class="stat hero peek" id="peek" aria-pressed="${cashShow}"><small>الخزينة · ${cashShow?"دوس للإخفاء":"دوس للإظهار"}</small><b>${cashShow?money(s.cash)+" ج.م":"••••••"}</b></button>${stat("مبيعات الشهر",money(s.msales))}${stat("مجمل ربح الشهر",money(s.mprofit))}${stat("مصروفات الشهر",money(s.exp))}${s.mdiff?stat("عجز وزيادة (الشهر)",money(s.mdiff)):""}${stat("صافي ربح الشهر",money(s.mprofit-s.exp+s.mdiff))}${stat("بضاعة بالتكلفة",money(stock))}${stat("ليك (الكناش)",money(owed(parties,1)))}${stat("عليك (الكناش)",money(owed(parties,-1)))}</div>`;
+    h=`<div class="grid"><button type="button" class="stat hero peek" id="peek" aria-pressed="${cashShow}"><small>الخزينة · ${cashShow?"دوس للإخفاء":"دوس للإظهار"}</small><b>${cashShow?money(s.cash)+" ج.م":"••••••"}</b></button>${stat("مبيعات الشهر",money(s.msales))}${stat("مجمل ربح الشهر",money(s.mprofit))}${stat("مصروفات الشهر",money(s.exp))}${Math.abs(s.mdiff)>.004?`<button type="button" class="stat peek" id="godiff"><small>${azw(s.mdiff)} (الشهر) · دوس للتفاصيل</small><b>${money(Math.abs(s.mdiff))}</b></button>`:""}${stat("صافي ربح الشهر",money(s.mprofit-s.exp+s.mdiff))}${stat("بضاعة بالتكلفة",money(stock))}${stat("ليك (الكناش)",money(owed(parties,1)))}${stat("عليك (الكناش)",money(owed(parties,-1)))}</div>`;
     if(items.length){const ok=balance(calc(tx)).ok;h+=`<button type="button" id="gobal" class="verdict ${ok?"ok":"no"}" style="margin-top:10px">${ok?"✓ الحسابات مظبوطة":"✕ فيه مشكلة في الحسابات، دوس هنا"}</button>`}
     if(needsClean())h+=`<p><button type="button" id="cleanold">نضّف التعديلات القديمة</button></p>`;
     if(!items.length)h+=`<p>ابدأ من تحت: سجّل رأس المال من «رأس المال» في القايمة ⋮، وضيف أول صنف من «فاتورة شراء»، بالكمية وسعر الشراء، وبعدها «فاتورة بيع».</p>`;
@@ -1791,7 +1795,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="37ed1ad4dc",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="a6b94194c5",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
