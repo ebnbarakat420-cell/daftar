@@ -133,7 +133,7 @@ const say=t=>{$("msg").textContent=t;clearTimeout(msgTimer);if(t&&!/^(بيتم|�
 const tally=(y,id,q,a,p,w)=>{const x=y.st[id]||(y.st[id]={q:0,a:0,p:0,w:0});x.q+=q;x.a+=a;x.p+=p;x.w+=w};
 function calc(list){
   const items={},ps={},book=[],s={cash:0,sales:0,cogs:0,exp:0,capital:0,msales:0,mprofit:0,mdiff:0,own:0,opening:0,stock0:0,skipped:0,lost:0,days:{}},m=today().slice(0,7),day=d=>s.days[d]||(s.days[d]={sales:0,profit:0,diff:0,exp:0,buy:0,ret:0,bret:0,exps:{},inv:new Set(),items:{},st:{}});let bad=false,seq=0;
-  const dl=[];const diff=(d,v,gone)=>{if(!v)return;if(Math.abs(v)>.004){const t=gone?null:last,n=gone||items[t.item]?.name||"";dl.push({d,v:r2(v),why:gone?"صنف اتحذف «"+n+"»":t.k==="cnt"?"عد الخزينة":t.k==="recost"?"تعديل سعر قديم «"+n+"»":t.dmg?"جرد «"+n+"»":"تعديل كمية قديم «"+n+"»"})}day(d).diff+=v;if(d.slice(0,7)===m)s.mdiff+=v};
+  const dl=[];const diff=(d,v,gone)=>{if(!v)return;if(Math.abs(v)>.004){const t=gone?null:last,n=gone||items[t.item]?.name||"";dl.push({d,v:r2(v),id:t&&(t.k==="cnt"||(t.k==="adj"&&t.dmg))?t.id:"",why:gone?"صنف اتحذف «"+n+"»":t.k==="cnt"?"عد الخزينة":t.k==="recost"?"تعديل سعر قديم «"+n+"»":t.dmg?"جرد «"+n+"»":"تعديل كمية قديم «"+n+"»"})}day(d).diff+=v;if(d.slice(0,7)===m)s.mdiff+=v};
   for(const t of list)if(!t.void&&t.k==="party")ps[t.id]={id:t.id,name:t.name,phone:t.phone,type:t.type,del:t.del,net:0,log:[]};
   /* تفصيل الخزينة: كل حركة غيرت الخزينة بكام */
   const cf={};let last=null,was=0;
@@ -1373,7 +1373,7 @@ function balView(c){
   const b=balance(c),rows=l=>l.map(([k,v])=>`<div class="row"><div>${k}</div><b class="${v<0?"low":""}">${money(v)}</b></div>`).join("");
   return `<h2>الميزان</h2><div class="verdict ${b.ok?"ok":"no"}">${b.ok?"✓ الحسابات مظبوطة":"✕ فيه فرق "+money(b.gap)+" ج.م"}</div>
   ${b.warn.map(w=>`<p class="lossmsg">${esc(w)}</p>`).join("")}
-  ${c.s.dl.length?`<h3 id="dlist">الزيادة والعجز جم منين</h3>`+[...c.s.dl].reverse().map(x=>`<div class="row"><div>${azw(x.v)} · ${esc(x.why)}<small>${esc(x.d)}</small></div><b class="${x.v<0?"low":"good"}">${money(Math.abs(x.v))}</b></div>`).join(""):""}${needsClean()?`<p><button type="button" class="save" id="cleanold">صلّح التعديلات القديمة</button></p>`:""}
+  ${c.s.dl.length?`<h3 id="dlist">الزيادة والعجز جم منين</h3>`+[...c.s.dl].reverse().map(x=>`<div class="row"><div>${azw(x.v)} · ${esc(x.why)}<small>${esc(x.d)}</small></div><b class="${x.v<0?"low":"good"}">${money(Math.abs(x.v))}</b>${x.id?`<button data-void="${esc(x.id)}">إلغاء</button>`:""}</div>`).join(""):""}${needsClean()?`<p><button type="button" class="save" id="cleanold">صلّح التعديلات القديمة</button></p>`:""}
   <h3>الخزينة فيها إيه</h3>${rows(Object.entries(c.s.cf))}<div class="row"><div><b>اللي في الخزينة</b></div><b>${money(c.s.cash)}</b></div>
   <h3>فلوسك جت منين</h3>${rows(b.from)}<div class="row"><div><b>المجموع</b></div><b>${money(b.A)}</b></div>
   <h3>فلوسك فين دلوقتي</h3>${rows(b.now)}<div class="row"><div><b>المجموع</b></div><b>${money(b.B)}</b></div>
@@ -1795,7 +1795,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="e43272945d",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="4343ad4fba",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
