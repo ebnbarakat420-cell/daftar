@@ -133,7 +133,7 @@ const say=t=>{$("msg").textContent=t;clearTimeout(msgTimer);if(t&&!/^(بيتم|�
 const tally=(y,id,q,a,p,w)=>{const x=y.st[id]||(y.st[id]={q:0,a:0,p:0,w:0});x.q+=q;x.a+=a;x.p+=p;x.w+=w};
 function calc(list){
   const items={},ps={},book=[],s={cash:0,sales:0,cogs:0,exp:0,capital:0,msales:0,mprofit:0,mdiff:0,own:0,opening:0,stock0:0,skipped:0,lost:0,days:{}},m=today().slice(0,7),day=d=>s.days[d]||(s.days[d]={sales:0,profit:0,diff:0,exp:0,buy:0,ret:0,bret:0,exps:{},inv:new Set(),items:{},st:{}});let bad=false,seq=0;
-  const dl=[];const diff=(d,v,gone)=>{if(!v)return;if(Math.abs(v)>.004){const t=gone?null:last,n=gone||items[t.item]?.name||"";dl.push({d,v:r2(v),id:t&&(t.k==="cnt"||(t.k==="adj"&&t.dmg))?t.id:"",why:gone?"صنف اتحذف «"+n+"»":t.k==="cnt"?"عد الخزينة":t.k==="recost"?"تعديل سعر قديم «"+n+"»":t.dmg?"جرد «"+n+"»":"تعديل كمية قديم «"+n+"»"})}day(d).diff+=v;if(d.slice(0,7)===m)s.mdiff+=v};
+  const dl=[];const diff=(d,v,gone)=>{if(!v)return;if(Math.abs(v)>.004){const t=gone?null:last,n=gone||items[t.item]?.name||"";dl.push({d,v:r2(v),id:t&&(t.k==="cnt"||t.k==="adj")?t.id:"",why:gone?"صنف اتحذف «"+n+"»":t.k==="cnt"?"عد الخزينة":t.k==="recost"?"تعديل سعر قديم «"+n+"»":t.dmg?"جرد «"+n+"»":"تعديل كمية قديم «"+n+"»"})}day(d).diff+=v;if(d.slice(0,7)===m)s.mdiff+=v};
   for(const t of list)if(!t.void&&t.k==="party")ps[t.id]={id:t.id,name:t.name,phone:t.phone,type:t.type,del:t.del,net:0,log:[]};
   /* تفصيل الخزينة: كل حركة غيرت الخزينة بكام */
   const cf={};let last=null,was=0;
@@ -1369,11 +1369,32 @@ function balance(c){
   if(s.cash<-.005)warn.push("الخزينة بالسالب: فيه رأس مال أو بيع متسجلش.");
   return {from,now,A,B,gap,warn,ok:Math.abs(gap)<.05&&!s.skipped&&Math.abs(s.lost)<=.01};
 }
+/* الزيادة والعجز بتوع الشهر، كل واحد لوحده */
+let dside="";
+function diffSums(dl){const m=today().slice(0,7),list=dl.filter(x=>x.d.slice(0,7)===m),sum=f=>r2(list.filter(f).reduce((a,x)=>a+Math.abs(x.v),0));return {list,up:sum(x=>x.v>0),down:sum(x=>x.v<0)}}
+function diffView(c){
+  const d=diffSums(c.s.dl),side=dside||(d.up||!d.down?"up":"down"),rows=d.list.filter(x=>side==="up"?x.v>0:x.v<0).reverse();
+  return `<h3 id="dlist">الزيادة والعجز (الشهر)</h3><div class="seg"><button type="button" data-dside="up" aria-pressed="${side==="up"}">زيادة ${money(d.up)}</button><button type="button" data-dside="down" aria-pressed="${side==="down"}">عجز ${money(d.down)}</button></div>`
+  +(rows.map(x=>`<div class="row"><div>${esc(x.why)}<small>${esc(x.d)}</small></div><b class="${x.v<0?"low":"good"}">${money(Math.abs(x.v))}</b>${x.id?`<button type="button" data-editdiff="${esc(x.id)}">تعديل</button>`:""}</div>`).join("")||`<p>مفيش ${side==="up"?"زيادة":"عجز"}.</p>`)
+  +(needsClean()?`<p><button type="button" class="save" id="cleanold">صلّح التعديلات القديمة</button></p>`:"");
+}
+/* تعديل جرد أو عد خزينة: تكتب الرقم الصح وكل الخانات تتحسب من جديد */
+async function editDiff(id){
+  const n=tx.findIndex(x=>x.id===id&&!x.void),t=tx[n];if(!t||!ready||busy)return say("استنى لحظة وحاول تاني");
+  const prev=calc(tx.slice(0,n)),cash=t.k==="cnt",it=cash?null:prev.all.find(i=>i.id===t.item);if(!cash&&!it)return;
+  const from=cash?r2(prev.s.cash):it.q,now=r2(from+(cash?t.total:t.qty));
+  const v=await askNum(cash?"الفلوس اللي كانت معاك فعلاً (البرنامج كان حاسب "+money(from)+")":"العدد الصح لـ«"+it.name+"» (البرنامج كان حاسب "+from+")",[["ev",cash?"المبلغ":"العدد",now]]);if(!v)return;
+  const q=r2(Number(v[0]));if(v[0]===""||!(q>=0))return say("اكتب الرقم");
+  const d=r2(q-from);if(q===now)return;
+  const change=new Map([[t.id,!d?{void:true}:cash?{total:d,note:d<0?"عجز خزينة":"زيادة خزينة"}:{qty:d,from,to:q}]]);
+  if(calc(withChange(tx,change)).s.skipped>calc(tx).s.skipped||calc(withChange(tx,change)).bad&&!calc(tx).bad)return say("مينفعش: اتباع من الصنف أكتر من العدد ده");
+  if(await applyChange(change,"اتعدل ✓"))say("اتعدل ✓");
+}
 function balView(c){
   const b=balance(c),rows=l=>l.map(([k,v])=>`<div class="row"><div>${k}</div><b class="${v<0?"low":""}">${money(v)}</b></div>`).join("");
   return `<h2>الميزان</h2><div class="verdict ${b.ok?"ok":"no"}">${b.ok?"✓ الحسابات مظبوطة":"✕ فيه فرق "+money(b.gap)+" ج.م"}</div>
   ${b.warn.map(w=>`<p class="lossmsg">${esc(w)}</p>`).join("")}
-  ${c.s.dl.length?`<h3 id="dlist">الزيادة والعجز جم منين</h3>`+[...c.s.dl].reverse().map(x=>`<div class="row"><div>${azw(x.v)} · ${esc(x.why)}<small>${esc(x.d)}</small></div><b class="${x.v<0?"low":"good"}">${money(Math.abs(x.v))}</b>${x.id?`<button data-void="${esc(x.id)}">إلغاء</button>`:""}</div>`).join(""):""}${needsClean()?`<p><button type="button" class="save" id="cleanold">صلّح التعديلات القديمة</button></p>`:""}
+  ${diffView(c)}
   <h3>الخزينة فيها إيه</h3>${rows(Object.entries(c.s.cf))}<div class="row"><div><b>اللي في الخزينة</b></div><b>${money(c.s.cash)}</b></div>
   <h3>فلوسك جت منين</h3>${rows(b.from)}<div class="row"><div><b>المجموع</b></div><b>${money(b.A)}</b></div>
   <h3>فلوسك فين دلوقتي</h3>${rows(b.now)}<div class="row"><div><b>المجموع</b></div><b>${money(b.B)}</b></div>
@@ -1387,7 +1408,9 @@ async function countCash(){
 }
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
   if(b.id==="docount")countCash();
-  if(b.id==="godiff"){tab="bal";say("");render();$("dlist")?.scrollIntoView()}
+  if(b.dataset.dside){dside=b.dataset.dside;render();$("dlist")?.scrollIntoView()}
+  if(b.dataset.editdiff)editDiff(b.dataset.editdiff);
+  if(b.id==="godiff"){dside="";tab="bal";say("");render();$("dlist")?.scrollIntoView()}
   if(b.id==="gobal"){tab="bal";say("");render();scrollTo(0,0)}});
 const word=p=>p.net>0?"ليك عنده":p.net<0?"ليه عندك":"الحساب خالص";
 const tone=v=>v>0?"low":"good";
@@ -1428,7 +1451,7 @@ function render(){
   const {items,all,parties,book,s}=calc(tx),stock=items.reduce((a,i)=>a+i.v,0);let h="";
   if(tab==="home"){
     const low=items.filter(i=>i.q<=i.min);
-    h=`<div class="grid"><button type="button" class="stat hero peek" id="peek" aria-pressed="${cashShow}"><small>الخزينة · ${cashShow?"دوس للإخفاء":"دوس للإظهار"}</small><b>${cashShow?money(s.cash)+" ج.م":"••••••"}</b></button>${stat("مبيعات الشهر",money(s.msales))}${stat("مجمل ربح الشهر",money(s.mprofit))}${stat("مصروفات الشهر",money(s.exp))}${Math.abs(s.mdiff)>.004?`<button type="button" class="stat peek" id="godiff"><small>${azw(s.mdiff)} (الشهر) · دوس للتفاصيل</small><b>${money(Math.abs(s.mdiff))}</b></button>`:""}${stat("صافي ربح الشهر",money(s.mprofit-s.exp+s.mdiff))}${stat("بضاعة بالتكلفة",money(stock))}${stat("ليك (الكناش)",money(owed(parties,1)))}${stat("عليك (الكناش)",money(owed(parties,-1)))}</div>`;
+    h=`<div class="grid"><button type="button" class="stat hero peek" id="peek" aria-pressed="${cashShow}"><small>الخزينة · ${cashShow?"دوس للإخفاء":"دوس للإظهار"}</small><b>${cashShow?money(s.cash)+" ج.م":"••••••"}</b></button>${stat("مبيعات الشهر",money(s.msales))}${stat("مجمل ربح الشهر",money(s.mprofit))}${stat("مصروفات الشهر",money(s.exp))}<button type="button" class="stat peek" id="godiff"><small>زيادة وعجز الشهر · دوس</small><b class="good">زيادة ${money(diffSums(s.dl).up)}</b><b class="low">عجز ${money(diffSums(s.dl).down)}</b></button>${stat("صافي ربح الشهر",money(s.mprofit-s.exp+s.mdiff))}${stat("بضاعة بالتكلفة",money(stock))}${stat("ليك (الكناش)",money(owed(parties,1)))}${stat("عليك (الكناش)",money(owed(parties,-1)))}</div>`;
     if(items.length){const ok=balance(calc(tx)).ok;h+=`<button type="button" id="gobal" class="verdict ${ok?"ok":"no"}" style="margin-top:10px">${ok?"✓ الحسابات مظبوطة":"✕ فيه مشكلة في الحسابات، دوس هنا"}</button>`}
     if(needsClean())h+=`<p><button type="button" id="cleanold">نضّف التعديلات القديمة</button></p>`;
     if(!items.length)h+=`<p>ابدأ من تحت: سجّل رأس المال من «رأس المال» في القايمة ⋮، وضيف أول صنف من «فاتورة شراء»، بالكمية وسعر الشراء، وبعدها «فاتورة بيع».</p>`;
@@ -1795,7 +1818,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="4343ad4fba",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="6e319ee154",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
