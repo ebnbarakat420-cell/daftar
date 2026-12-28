@@ -130,8 +130,8 @@ body.worker [data-editbuy],body.worker [data-void],body.worker [data-editdiff],b
 <div id="inv" role="dialog" aria-modal="true" aria-label="الفاتورة" hidden></div>
 <div id="drawer" hidden><nav id="nav"></nav></div>
 <script>
-const ICONS={close:"M6 3h12v18H6zM9 8h6M9 12h6M9 16l2 2 4-4",lbl:"M4 5v14M7 5v14M11 5v14M14 5v14M17 5v14M20 5v14",staff:"M12 4a4 4 0 100 8 4 4 0 000-8zM4 20c0-4 4-6 8-6s8 2 8 6",jard:"M9 4h6v3H9zM9 5H6v15h12V5h-3M9 14l2 2 4-4",bal:"M12 3v18M5 21h14M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z",quotes:"M6 2h9l4 4v16H6zM15 2v4h4M9 11h7M9 15h7M9 19h4",sup:"M2 7h11v10H2zM13 10h5l4 3v4h-9M6 19h.01M18 19h.01M5 12h5M7.500 9.500v5",best:"M7 4h10v5a5 5 0 01-10 0zM7 6H4a3 3 0 003 4M17 6h3a3 3 0 01-3 4M12 14v4M8 21h8M9 18h6",sales:"M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",store:"M3 21V8l9-5 9 5v13M7 21v-8h10v8M7 17h10",low:"M12 3l10 18H2zM12 10v5M12 18h.01",rep:"M4 20V10M10 20V4M16 20v-7M22 20H2",cap:"M3 7h18v13H3zM3 7l3-3h12l3 3M16 13h2",home:"M3 11l9-8 9 8M5 10v11h14V10",sale:"M3 4h3l2 12h10l3-9H7M9 20h.01M17 20h.01",buy:"M12 3v12M7 10l5 5 5-5M4 21h16",items:"M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10",acc:"M5 3h13v18H5zM9 3v18M12 8h3",cost:"M3 6h18v12H3zM12 9v6M9 12h6",est:"M5 3h14v18H5zM8 7h8M8 12h2M14 12h2M8 16h2M14 16h2",tr:"M2 6h11v10H2zM13 10h5l4 3v3h-9M6 19h.01M18 19h.01",ret:"M9 7L4 12l5 5M4 12h11a5 5 0 010 10",log:"M4 6h16M4 12h16M4 18h10"};
-const TABS=[["home","الملخص"],["close","قفلة اليوم"],["items","فاتورة شراء"],["store","المخزون"],["jard","الجرد"],["sale","فاتورة بيع"],["sales","المبيعات"],["quotes","عروض الأسعار"],["best","الأكثر مبيعاً"],["acc","الكناش"],["lbl","ملصقات باركود"],["cost","مصروف"],["est","تسعير"],["tr","النقل"],["ret","المرتجع"],["log","السجل"],["sup","فروق المورد"],["low","النواقص"],["rep","التقارير"],["cap","رأس المال"],["bal","الميزان"],["staff","العمال"]];
+const ICONS={err:"M12 3l10 18H2zM12 10v5M12 18v.5",close:"M6 3h12v18H6zM9 8h6M9 12h6M9 16l2 2 4-4",lbl:"M4 5v14M7 5v14M11 5v14M14 5v14M17 5v14M20 5v14",staff:"M12 4a4 4 0 100 8 4 4 0 000-8zM4 20c0-4 4-6 8-6s8 2 8 6",jard:"M9 4h6v3H9zM9 5H6v15h12V5h-3M9 14l2 2 4-4",bal:"M12 3v18M5 21h14M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z",quotes:"M6 2h9l4 4v16H6zM15 2v4h4M9 11h7M9 15h7M9 19h4",sup:"M2 7h11v10H2zM13 10h5l4 3v4h-9M6 19h.01M18 19h.01M5 12h5M7.500 9.500v5",best:"M7 4h10v5a5 5 0 01-10 0zM7 6H4a3 3 0 003 4M17 6h3a3 3 0 01-3 4M12 14v4M8 21h8M9 18h6",sales:"M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",store:"M3 21V8l9-5 9 5v13M7 21v-8h10v8M7 17h10",low:"M12 3l10 18H2zM12 10v5M12 18h.01",rep:"M4 20V10M10 20V4M16 20v-7M22 20H2",cap:"M3 7h18v13H3zM3 7l3-3h12l3 3M16 13h2",home:"M3 11l9-8 9 8M5 10v11h14V10",sale:"M3 4h3l2 12h10l3-9H7M9 20h.01M17 20h.01",buy:"M12 3v12M7 10l5 5 5-5M4 21h16",items:"M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10",acc:"M5 3h13v18H5zM9 3v18M12 8h3",cost:"M3 6h18v12H3zM12 9v6M9 12h6",est:"M5 3h14v18H5zM8 7h8M8 12h2M14 12h2M8 16h2M14 16h2",tr:"M2 6h11v10H2zM13 10h5l4 3v3h-9M6 19h.01M18 19h.01",ret:"M9 7L4 12l5 5M4 12h11a5 5 0 010 10",log:"M4 6h16M4 12h16M4 18h10"};
+const TABS=[["home","الملخص"],["close","قفلة اليوم"],["items","فاتورة شراء"],["store","المخزون"],["jard","الجرد"],["err","أصناف فيها أخطاء"],["sale","فاتورة بيع"],["sales","المبيعات"],["quotes","عروض الأسعار"],["best","الأكثر مبيعاً"],["acc","الكناش"],["lbl","ملصقات باركود"],["cost","مصروف"],["est","تسعير"],["tr","النقل"],["ret","المرتجع"],["log","السجل"],["sup","فروق المورد"],["low","النواقص"],["rep","التقارير"],["cap","رأس المال"],["bal","الميزان"],["staff","العمال"]];
 let retBuy=false,custOpen={},repFolder=false,repOpen="d",repFrom=null,repTo=null,repMonth=null,cashShow=false,capOpen=false,sheet=false,cart=[],cust={name:"",phone:"",note:""},receipt=null,repDay=null,editItem=null,cashView=false,edit=false,side="c",who=null,qmode=null,tab=(()=>{try{const t=sessionStorage.getItem("qasr-tab");return TABS.some(x=>x[0]===t)?t:"home"}catch(_){return "home"}})(),tx=[],ready=false,store=null,busy=false,months={};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1639,6 +1639,40 @@ document.addEventListener("input",e=>{
 });
 document.addEventListener("submit",e=>{if(isWorker()&&e.target.dataset?.k==="sale"&&isEdit("sale")){e.preventDefault();e.stopPropagation();say("التعديل لصاحب المحل بس")}},true);
 document.addEventListener("change",async e=>{if(e.target.id!=="restorefile"||!e.target.files[0])return;const t=await e.target.files[0].text();const el=$("restore");if(el){el.value=t;say("الملف اتقرا ✓ دوس «استرجاع»")}});
+/* ── أصناف فيها أخطاء، كل مشكلة وحلها ── */
+function itemErrors(items){
+  const count=f=>{const m={};for(const i of items){const k=f(i);if(k)m[k]=(m[k]||0)+1}return m};
+  const nm=i=>norm(i.name).replace(/\s+/g," ").trim(),bar=i=>String(i.bar||"").trim(),names=count(nm),bars=count(bar);
+  return items.map(i=>{const c=r2(unitCost(i)),e=[];
+    if(!(c>0))e.push(i.q>0?"ملوش تكلفة":"رصيده صفر وملوش تكلفة (الشرا متسجلش أو اتلغى)");
+    if(!(i.price>0))e.push("ملوش سعر بيع");
+    else if(c>0&&i.price<c-.005)e.push("سعر القطاعي "+money(i.price)+" أقل من التكلفة "+money(c));
+    else if(c>0&&Math.abs(i.price-c)<.005)e.push("سعر القطاعي زي التكلفة، مفيش ربح");
+    if(i.whole>0&&c>0&&i.whole<c-.005)e.push("سعر الجملة "+money(i.whole)+" أقل من التكلفة "+money(c));
+    if(i.whole>0&&i.price>0&&i.whole>i.price+.005)e.push("سعر الجملة أغلى من القطاعي");
+    if(names[nm(i)]>1)e.push("الاسم متكرر في صنف تاني");
+    if(bar(i)&&bars[bar(i)]>1)e.push("الباركود متكرر في صنف تاني");
+    return {i,e,c}}).filter(x=>x.e.length);
+}
+function errView(items){
+  const L=itemErrors(items);
+  if(!L.length)return `<h2>أصناف فيها أخطاء</h2><p class="good">مفيش أصناف فيها أخطاء ✓</p>`;
+  return `<h2>أصناف فيها أخطاء (${L.length})</h2><div class="qfind one">${findIn("finderr","بالاسم أو الكود")}</div>`+L.map(x=>`<div class="row lg lg-cost" data-x="${esc(norm(x.i.code+" "+x.i.name))}"><div><b>${esc(x.i.name)} · كود ${esc(x.i.code)}</b><small>الكمية ${x.i.q} · التكلفة ${money(x.c)} · قطاعي ${money(x.i.price||0)}</small>${x.e.map(t=>`<small class="low">• ${esc(t)}</small>`).join("")}</div>
+  <button type="button" class="open" data-fix="${esc(x.i.id)}">تعديل الصنف</button>${x.c>0?"":`<button type="button" class="open" data-fixbuy="${esc(x.i.name)}">سجل شراء</button>`}</div>`).join("");
+}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.fix){tab="store";stockF="all";editItem=b.dataset.fix;say("");render();$("iname")?.scrollIntoView({block:"center"})}
+  if(b.dataset.fixbuy){tab="items";say("");render();const el=document.querySelector('#ibody [data-i="0"] [data-c="name"]');if(el){el.value=b.dataset.fixbuy;el.dispatchEvent(new Event("input",{bubbles:true}));el.scrollIntoView({block:"center"})}}});
+document.addEventListener("input",e=>{if(e.target.id==="finderr"){const q=norm(e.target.value);document.querySelectorAll("[data-x]").forEach(el=>el.style.display=el.dataset.x.includes(q)?"":"none")}});
+
+/* ── السحب من الشمال لليمين يفتح القايمة، والعكس يقفلها ── */
+let swipe=null;
+document.addEventListener("touchstart",e=>{const t=e.touches[0];swipe=e.touches.length===1&&!e.target.closest("input,textarea,select,table,#ask,.vbar,[data-noswipe]")&&$("auth")?.hidden!==false?{x:t.clientX,y:t.clientY,at:Date.now()}:null},{passive:true});
+document.addEventListener("touchend",e=>{
+  if(!swipe)return;const t=e.changedTouches[0],dx=t.clientX-swipe.x,dy=t.clientY-swipe.y,quick=Date.now()-swipe.at<700;swipe=null;
+  if(!quick||Math.abs(dx)<70||Math.abs(dy)>Math.abs(dx)*.6||document.getElementById("ask"))return;
+  const open=!$("drawer").hidden;if(dx>0&&!open)showMenu(true);else if(dx<0&&open)showMenu(false);
+},{passive:true});
 function balView(c){
   const b=balance(c),rows=l=>l.map(([k,v])=>`<div class="row"><div>${k}</div><b class="${v<0?"low":""}">${money(v)}</b></div>`).join("");
   return `<h2>الميزان</h2><div class="verdict ${b.ok?"ok":"no"}">${b.ok?"✓ الحسابات مظبوطة":"✕ فيه فرق "+money(b.gap)+" ج.م"}</div>
@@ -1726,6 +1760,7 @@ function render(){
     h=newItemsForm();
   }
   if(tab==="store")h=stockView(items);
+  if(tab==="err")h=errView(items);
   if(tab==="close")h=closeView(s);
   if(tab==="lbl")h=lblView(items);
   if(tab==="staff")h=staffView();
@@ -2075,7 +2110,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="25095e4717",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="360058a755",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
