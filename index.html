@@ -117,8 +117,12 @@ button.qbtn{margin-top:8px}
 body.worker [data-editbuy],body.worker [data-void],body.worker [data-editdiff],body.worker [data-editinv],body.worker [data-delp],body.worker [data-edit],body.worker [data-saveedit],body.worker [data-sdedit],body.worker [data-sddel],body.worker [data-cashview],body.worker #x-shop{display:none!important}
 #print{display:none}
 @media print{body>*:not(#print){display:none!important}body{background:#fff}
-#print{display:grid!important;grid-template-columns:repeat(3,1fr);gap:3mm;color:#000;direction:rtl}
+#print.doc{display:block!important;direction:rtl;color:#000}#print.labels{display:grid!important;grid-template-columns:repeat(3,1fr);gap:3mm;color:#000;direction:rtl}
 .lbl{border:1px dashed #999;padding:2mm;text-align:center;break-inside:avoid;font-size:9pt}.lbl b{display:block;overflow:hidden;white-space:nowrap}.lbl svg{width:100%;height:12mm}.lbl span{display:block}}
+.vbar{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}.vbar button{padding:6px 2px;font-size:.8rem;background:var(--card);border:1px solid var(--line);color:var(--ink)}.vbar button:disabled{opacity:.35}
+.sum em{font-style:normal;font-size:.8rem}
+.vbig{display:flex;justify-content:space-between;align-items:center;background:var(--brand);color:var(--on);border-radius:10px;padding:8px 12px;margin:8px 0}.vbig b{font-size:1.25rem}
+.vt{width:100%;border-collapse:collapse;font-size:.8rem;background:var(--card)}.vt th,.vt td{border:1px solid var(--line);padding:5px 4px;text-align:center;vertical-align:top}.vt th{background:var(--line)}.vt td:first-child{text-align:right;overflow-wrap:anywhere}.vt small{display:block;color:var(--mute);font-weight:400}.vt tfoot td{font-weight:700}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap">
 <div class="wrap"><header id="top"><h1>مبيعات قـصـر الـهـوانـم ⦗99⦘</h1><button type="button" id="menu" aria-label="القايمة" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></header><p id="msg" role="status">بيتم تحميل البيانات…</p><main id="view"></main></div>
@@ -1485,29 +1489,85 @@ async function workerOff(){
   tab="home";render();say("وضع العامل اتقفل ✓");
 }
 
-/* ── قفلة اليوم ── */
+/* ── قفلة اليوم: سند يومية الخزينة ── */
+let vday="";
+function voucher(cd,d){
+  const live=tx.filter(t=>!t.void),names=Object.fromEntries(calc(tx).all.map(i=>[i.id,i.name])),people=Object.fromEntries(calc(tx).parties.map(p=>[p.id,p.name]));
+  const days=[...new Set([...live.filter(t=>cd[t.id]||t.close).map(t=>t.d),today()])].sort();
+  const opening=r2(live.filter(t=>t.d<d).reduce((a,t)=>a+(cd[t.id]||0),0)),lines=[],seen={};
+  for(const t of live.filter(t=>t.d===d&&cd[t.id])){
+    const inv=(t.k==="sale"||t.k==="buy")&&(t.inv||t.no),key=inv?t.k+inv:t.id;
+    const acc=t.k==="sale"?"فاتورة بيع"+(t.no?" "+t.no:""):t.k==="buy"?"فاتورة شراء"+(t.no?" "+t.no:""):t.k==="cost"?"مصروف "+(t.note||""):t.k==="capital"?"رأس المال":t.k==="cnt"?"فرق عد الخزينة":people[t.party]||catName(t.k,cd[t.id]);
+    const desc=t.k==="cost"?t.memo||"":t.item?names[t.item]+" × "+t.qty:t.k==="cnt"?t.note||"":people[t.party]?t.note||catName(t.k,cd[t.id]):t.note||"";
+    if(!seen[key]){seen[key]={acc,desc:[],v:0};lines.push(seen[key])}
+    seen[key].v=r2(seen[key].v+cd[t.id]);if(desc)seen[key].desc.push(desc);
+  }
+  let bal=opening;for(const l of lines)l.bal=bal=r2(bal+l.v);
+  const sum=f=>r2(lines.reduce((a,l)=>a+f(l),0)),closes=live.filter(t=>t.d===d&&t.k==="cnt"&&t.close),done=closes[closes.length-1];
+  const after=done&&tx.slice(tx.indexOf(done)+1).some(t=>!t.void&&t.d===d&&cd[t.id]);
+  return {d,days,n:days.indexOf(d)+1,opening,lines,in:sum(l=>l.v>0?l.v:0),out:sum(l=>l.v<0?-l.v:0),end:bal,done,after,state:!done?"غير مُرحّل":after?"مُرحّل · فيه حركات بعده":"مُرحّل ✓"};
+}
+function voucherTable(v){
+  return `<table class="vt"><thead><tr><th>الحساب والبيان</th><th>داخل</th><th>خارج</th><th>الرصيد</th></tr></thead><tbody>
+  <tr><td>الرصيد السابق</td><td></td><td></td><td>${money(v.opening)}</td></tr>
+  ${v.lines.map((l,i)=>`<tr><td><b>${i+1}. ${esc(l.acc)}</b><small>${esc(l.desc.join("، "))}</small></td><td class="good">${l.v>0?money(l.v):""}</td><td class="low">${l.v<0?money(-l.v):""}</td><td>${money(l.bal)}</td></tr>`).join("")}
+  </tbody><tfoot><tr><td>إجمالي الحركات (${v.lines.length})</td><td class="good">${money(v.in)}</td><td class="low">${money(v.out)}</td><td>${money(v.end)}</td></tr></tfoot></table>`;
+}
 function closeView(s){
-  const d=today(),T=tx.filter(t=>!t.void&&t.d===d),cats={};let moved=0;
-  for(const t of T){const v=s.cd[t.id]||0;if(!v)continue;moved+=v;const n=catName(t.k,v);cats[n]=r2((cats[n]||0)+v)}
-  const sales=T.filter(t=>t.k==="sale"),total=l=>r2(l.reduce((a,t)=>a+t.total,0)),net=r2(total(sales)-total(T.filter(t=>t.k==="sret")));
-  const credit=r2(sales.reduce((a,t)=>a+(t.paid!==undefined?t.total-t.paid:0),0)),done=[...T].reverse().find(t=>t.k==="cnt"&&t.close);
-  const row=(a,v,c="")=>`<div class="row"><div>${a}</div><b class="${c}">${v}</b></div>`;
-  return `<h2>قفلة اليوم · ${esc(d)}</h2>
-  <div class="sum"><span><small>صافي المبيعات</small>${money(net)}</span><span><small>الفواتير</small>${new Set(sales.map(t=>t.inv||t.id)).size}</span><span><small>منها آجل</small>${money(credit)}</span></div>
-  <h3>حركة الخزينة النهارده</h3>
-  ${row("الخزينة أول اليوم",money(r2(s.cash-moved)))}${Object.entries(cats).map(([n,v])=>row(n,(v>0?"+":"−")+money(Math.abs(v)),v>0?"good":"low")).join("")}${row("<b>المفروض معاك دلوقتي</b>",money(s.cash))}
-  ${done?`<p class="good">اليوم اتقفل ✓ ${done.total?(done.total<0?"بعجز ":"بزيادة ")+money(Math.abs(done.total)):"من غير فرق"}</p>`:""}
+  const d=vday||today(),v=voucher(s.cd,d),now=d===today(),i=v.days.indexOf(d);
+  const nav=(t,to,off)=>`<button type="button" class="alt" data-vday="${off?"":to}" ${off?"disabled":""}>${t}</button>`;
+  const info=(a,b)=>`<span><small>${a}</small>${b}</span>`;
+  const sales=tx.filter(t=>!t.void&&t.d===d&&(t.k==="sale"||t.k==="sret")),net=r2(sales.reduce((a,t)=>a+(t.k==="sale"?t.total:-t.total),0)),credit=r2(sales.reduce((a,t)=>a+(t.k==="sale"&&t.paid!==undefined?t.total-t.paid:0),0));
+  return `<h2>سند يومية الخزينة</h2>
+  <div class="vbar">${nav("⏮ أول",v.days[0],i<=0)}${nav("◀ سابق",v.days[i-1],i<=0)}${nav("لاحق ▶",v.days[i+1],i>=v.days.length-1)}${nav("آخر ⏭",v.days[v.days.length-1],i>=v.days.length-1)}</div>
+  <div class="sum">${info("رقم السند",v.n)}${info("التاريخ",esc(d))}${info("الحالة",`<em class="${v.done&&!v.after?"good":"low"}">${v.state}</em>`)}</div>
+  <div class="sum">${info("صافي المبيعات",money(net))}${info("منها آجل",money(credit))}${info("الصندوق","خزينة المحل")}</div>
+  <div class="vbig"><small>الرصيد السابق</small><b>${money(v.opening)}</b></div>
+  ${voucherTable(v)}
+  <div class="vbig"><small>${now?"المفروض معاك دلوقتي":"رصيد آخر اليوم"}</small><b>${money(v.end)}</b></div>
+  ${now?`<h3>أضف سطر للسند</h3>
+  <label>الحساب<select id="vacc">${costTypes().map(x=>`<option value="c:${esc(x)}">مصروف ${esc(x)}</option>`).join("")}<option value="c:أخرى">مصروف تاني</option><option value="out">سحبت لنفسي</option><option value="in">حطيت في الخزينة</option></select></label>
+  <div class="grid"><label>المبلغ<input id="vamt" inputmode="decimal" autocomplete="off"></label><label>البيان<input id="vmemo" autocomplete="off"></label></div>
+  <button type="button" class="alt" id="vadd">أضف السطر</button>
+  <p><small>قبض ودفع العملاء والموردين من «الكناش»، وبينزل هنا لوحده.</small></p>
+  <h3>ترحيل السند</h3>
   <label>عد الفلوس واكتبها<input id="closecash" inputmode="decimal" autocomplete="off"></label>
-  <button type="button" class="save" id="doclose">اقفل اليوم</button>
+  <button type="button" class="save" id="doclose">ترحيل السند (قفل اليوم)</button>`:""}
+  <div class="grid" style="margin-top:12px"><button type="button" class="alt" id="vprint">طباعة / PDF</button><button type="button" class="alt" id="vshare">إرسال</button></div>
   <p><button type="button" class="alt" id="bknow">خد نسخة احتياطية</button></p>`;
+}
+async function addLine(){
+  if(!ready||busy)return say("استنى لحظة وحاول تاني");
+  const acc=$("vacc").value,total=r2(Number(digits($("vamt").value.trim()))),memo=$("vmemo").value.trim();
+  if(!(total>0))return say("اكتب المبلغ");
+  if(acc==="c:أخرى"&&!memo)return say("اكتب البيان للمصروف ده");
+  await add(acc.startsWith("c:")?{k:"cost",total,note:acc==="c:أخرى"?memo:acc.slice(2),memo:acc==="c:أخرى"?"":memo}:{k:"kcash",dir:acc,total,note:memo});
 }
 async function closeDay(){
   if(!ready||busy)return say("استنى لحظة وحاول تاني");
   const raw=digits($("closecash").value.trim()),v=Number(raw);if(raw===""||!(v>=0))return say("اكتب الفلوس اللي معاك");
   const book=r2(calc(tx).s.cash),d=r2(v-book),word=d<0?"عجز":"زيادة";
-  if(!await ask("البرنامج بيقول "+money(book)+" وانت معاك "+money(v)+". "+(d?word+" "+money(Math.abs(d))+" هيتسجل.":"مظبوط.")+" أقفل اليوم؟"))return;
-  if(await add({k:"cnt",total:d,close:1,note:d?word+" خزينة":"مظبوطة"}))say("اليوم اتقفل ✓");
+  if(!await ask("البرنامج بيقول "+money(book)+" وانت معاك "+money(v)+". "+(d?word+" "+money(Math.abs(d))+" هيتسجل.":"مظبوط.")+" أرحّل السند؟"))return;
+  await add({k:"cnt",total:d,close:1,note:d?word+" خزينة":"مظبوطة"});
 }
+function printVoucher(){
+  const v=voucher(calc(tx).s.cd,vday||today());
+  let p=$("print");if(!p){p=document.createElement("div");p.id="print";document.body.appendChild(p)}
+  p.className="doc";p.innerHTML=`<h2>${esc(document.querySelector("#top h1").textContent)}</h2><h3>سند يومية الخزينة رقم ${v.n} · ${esc(v.d)} · ${v.state}</h3>${voucherTable(v)}<p>عدّها: ............ &nbsp; التوقيع: ............</p>`;
+  window.print();
+}
+async function shareVoucher(){
+  const v=voucher(calc(tx).s.cd,vday||today());
+  const text=["سند يومية الخزينة رقم "+v.n+" · "+v.d+" · "+v.state,"الرصيد السابق: "+money(v.opening),...v.lines.map((l,i)=>(i+1)+") "+l.acc+(l.desc.length?" ("+l.desc.join("، ")+")":"")+": "+(l.v>0?"+":"−")+money(Math.abs(l.v))),"داخل: "+money(v.in)+" · خارج: "+money(v.out),"رصيد آخر اليوم: "+money(v.end)].join("\n");
+  try{if(navigator.share){await navigator.share({text});return}}catch(e){if(e?.name==="AbortError")return}
+  try{await navigator.clipboard.writeText(text);say("السند اتنسخ ✓ الصقه في واتساب")}catch(_){say("الإرسال مش متاح على الجهاز ده")}
+}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.vday){vday=b.dataset.vday===today()?"":b.dataset.vday;render()}
+  if(b.dataset.tab)vday="";
+  if(b.id==="vadd")addLine();
+  if(b.id==="vprint")printVoucher();
+  if(b.id==="vshare")shareVoucher()});
 
 /* ── النسخة الاحتياطية والتذكير بيها ── */
 const bkDone=()=>{try{localStorage.setItem("qasr-bk",today())}catch(_){}};
@@ -1546,7 +1606,7 @@ function labelSheet(items){
 function printLabels(){
   const out=labelSheet(calc(tx).items);if(!out.length)return say("اكتب عدد الملصقات قدام صنف على الأقل");
   let p=$("print");if(!p){p=document.createElement("div");p.id="print";document.body.appendChild(p)}
-  p.innerHTML=out.slice(0,1500).join("");window.print();
+  p.className="labels";p.innerHTML=out.slice(0,1500).join("");window.print();
 }
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
   if(b.id==="won")workerOn();
@@ -1998,7 +2058,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="29d4d6a791",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="1693a3fe26",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
