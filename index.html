@@ -1477,7 +1477,7 @@ function render(){
   const {items,all,parties,book,s}=calc(tx),stock=items.reduce((a,i)=>a+i.v,0);let h="";
   if(tab==="home"){
     const low=items.filter(i=>i.q<=i.min);
-    h=`<div class="grid"><button type="button" class="stat hero peek" id="peek" aria-pressed="${cashShow}"><small>الخزينة · ${cashShow?"دوس للإخفاء":"دوس للإظهار"}</small><b>${cashShow?money(s.cash)+" ج.م":"••••••"}</b></button>${stat("مبيعات الشهر",money(s.msales))}${stat("مجمل ربح الشهر",money(s.mprofit))}${stat("مصروفات الشهر",money(s.exp))}<button type="button" class="stat peek" id="godiff"><small>زيادة وعجز الشهر · دوس</small><b class="good">زيادة ${money(diffSums(s.dl).up)}</b><b class="low">عجز ${money(diffSums(s.dl).down)}</b></button>${stat("صافي ربح الشهر",money(s.mprofit-s.exp+s.mdiff))}${stat("بضاعة بالتكلفة",money(stock))}${stat("ليك (الكناش)",money(owed(parties,1)))}${stat("عليك (الكناش)",money(owed(parties,-1)))}</div>`;
+    h=`<div class="grid"><button type="button" class="stat hero peek" id="peek" aria-pressed="${cashShow}"><small>الخزينة · ${cashShow?"دوس للإخفاء":"دوس للإظهار"}</small><b>${cashShow?money(s.cash)+" ج.م":"••••••"}</b></button><div class="stat hero"><small>رأس المال · اللي انت حطيته</small><b>${cashShow?money(s.capital)+" ج.م":"••••••"}</b></div>${stat("مبيعات الشهر",money(s.msales))}${stat("مجمل ربح الشهر",money(s.mprofit))}${stat("مصروفات الشهر",money(s.exp))}<button type="button" class="stat peek" id="godiff"><small>زيادة وعجز الشهر · دوس</small><b class="good">زيادة ${money(diffSums(s.dl).up)}</b><b class="low">عجز ${money(diffSums(s.dl).down)}</b></button>${stat("صافي ربح الشهر",money(s.mprofit-s.exp+s.mdiff))}${stat("بضاعة بالتكلفة",money(stock))}${stat("ليك (الكناش)",money(owed(parties,1)))}${stat("عليك (الكناش)",money(owed(parties,-1)))}</div>`;
     if(items.length){const ok=balance(calc(tx)).ok;h+=`<button type="button" id="gobal" class="verdict ${ok?"ok":"no"}" style="margin-top:10px">${ok?"✓ الحسابات مظبوطة":"✕ فيه مشكلة في الحسابات، دوس هنا"}</button>`}
     if(needsClean())h+=`<p><button type="button" id="cleanold">نضّف التعديلات القديمة</button></p>`;
     if(!items.length)h+=`<p>ابدأ من تحت: سجّل رأس المال من «رأس المال» في القايمة ⋮، وضيف أول صنف من «فاتورة شراء»، بالكمية وسعر الشراء، وبعدها «فاتورة بيع».</p>`;
@@ -1845,7 +1845,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="f8bbdb4f2d",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="8647877abc",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
