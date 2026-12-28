@@ -1354,6 +1354,18 @@ function parseBackup(text){
   }
   return data;
 }
+/* مسح كل البيانات: لازم ينسخ نسخة الأول ويأكد برقم */
+async function wipeAll(){
+  if(!ready||busy)return say("استنى لحظة وحاول تاني");
+  if(!tx.length)return say("مفيش بيانات تتمسح");
+  const copy=JSON.stringify(months),a=$("dump");a.value=copy;
+  try{await navigator.clipboard.writeText(copy)}catch(_){a.hidden=false;$("hidedump").hidden=false;a.select()}
+  const v=await askNum("هتمسح كل البيانات. ابعت النسخة (اتنسخت) لنفسك على الواتساب الأول، وبعدين اكتب 99 للتأكيد",[["wc","رقم التأكيد",""]]);
+  if(!v)return;if(v[0]!=="99")return say("الرقم غلط، ومفيش حاجة اتمسحت");
+  for(const k of Object.keys(months))if(months[k].length&&!await save(k,[],""))return;
+  try{for(const k of ["qasr-draft","qasr-sd","qasr-est","qasr-tr"])localStorage.removeItem(k)}catch(_){}
+  say("اتمسح كل حاجة ✓");setTimeout(()=>location.reload(),1500);
+}
 async function restore(){
   let data;try{data=parseBackup($("restore").value.trim())}catch(_){return say("النص ده مش نسخة احتياطية كاملة. انسخه كله والصقه تاني")}
   if(!ready||busy)return say("استنى لحظة وحاول تاني");
@@ -1496,7 +1508,7 @@ function render(){
   if(tab==="log"){
     h=`<h2>آخر الحركات</h2><div class="qfind one">${findIn("findlog","ابحث باسم الصنف أو الكود أو رقم الفاتورة",lq)}</div><div id="loglist">${logList(all,parties)}</div>`+
       `<h2>نسخة احتياطية</h2><button id="copy">نسخ كل البيانات</button><textarea id="dump" rows="4" hidden readonly></textarea><button type="button" class="alt" id="hidedump" hidden>إخفاء</button>
-      <h2>استرجاع نسخة</h2><form data-k="x"><label>الصق النسخة هنا<textarea id="restore" rows="4" dir="ltr"></textarea></label><button type="button" id="dorestore">استرجاع</button></form><p><small>بيرجّع الحركات الناقصة بس، ومبيمسحش حاجة من الموجود.</small></p>`;
+      <h2>استرجاع نسخة</h2><form data-k="x"><label>الصق النسخة هنا<textarea id="restore" rows="4" dir="ltr"></textarea></label><button type="button" id="dorestore">استرجاع</button></form><p><small>بيرجّع الحركات الناقصة بس، ومبيمسحش حاجة من الموجود.</small></p><h2>ابدأ من الأول</h2><button type="button" class="alt" id="wipeall">امسح كل البيانات</button><p><small>بيمسح الأصناف والفواتير والعملاء ورأس المال. اسم المحل والإيميل والرقم السري بيفضلوا.</small></p>`;
   }
   if(tab==="acc")h=accView(parties,book);
   if(tab==="est")h=estView();
@@ -1620,6 +1632,7 @@ document.addEventListener("click",async e=>{
   if(b.dataset.newinv){receipt=null;sdoc=null;document.body.style.overflow="";say("");render();preview()}
   if(b.id==="copyrep"){const box=b.closest(".step");await copyText([SHOP.name+" - تقرير "+box.dataset.title,...[...box.querySelectorAll(".row,h2")].map(r=>r.tagName==="H2"?"\n"+r.textContent:r.children[0].textContent+": "+r.children[1].textContent)].join("\n"))}
   if(b.id==="dorestore")await restore();
+  if(b.id==="wipeall")await wipeAll();
   if(b.id==="hidedump"){$("dump").hidden=b.hidden=true;$("dump").blur();say("")}
   if(b.id==="capfolder"){capOpen=!capOpen;say("");render()}
   if(b.dataset.ret){retBuy=b.dataset.ret==="1";say("");render()}
@@ -1832,7 +1845,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="57edd89f01",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="bf50e724f9",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
