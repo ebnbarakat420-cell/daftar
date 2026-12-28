@@ -83,7 +83,7 @@ button.save{padding:13px;font-size:1.1rem}
 .sum{display:grid;grid-template-columns:1fr 1fr 1.6fr;background:var(--card);border:1px solid var(--line);border-bottom:3px solid var(--gold);border-radius:10px;margin-bottom:10px;text-align:center;font-weight:700}.sum span{padding:6px 4px}.sum small{display:block;color:var(--mute);font-weight:400;font-size:.75rem}
 .stocklist{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}.cols{display:grid;grid-template-columns:minmax(0,1fr) 44px 64px 64px;gap:6px;align-items:center;text-align:center;font-variant-numeric:tabular-nums;padding:11px 8px;font-size:.9rem}.cols>:first-child{text-align:right}.cols.head{background:var(--brand);color:var(--on);font-weight:700;font-size:.8rem;padding:7px 8px}
 details.item{border-top:1px solid var(--line)}details.item[hidden]{display:none}details.item summary{list-style:none;cursor:pointer}details.item summary::-webkit-details-marker{display:none}.nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}details.item[open]{background:var(--bg)}details.loss>summary{box-shadow:inset -4px 0 0 var(--bad)}.x,.low{color:var(--bad)}
-.more{display:flex;gap:8px;align-items:center;padding:0 8px 10px}.more small{flex:1;color:var(--mute)}.more button{width:auto;padding:5px 14px;background:var(--card);border:1px solid var(--line);color:var(--ink)}.more button[data-deli]{color:var(--bad)}
+.more{flex-wrap:wrap;display:flex;gap:8px;align-items:center;padding:0 8px 10px}.more small{flex:1;color:var(--mute)}.more button{width:auto;padding:5px 14px;background:var(--card);border:1px solid var(--line);color:var(--ink)}.more button[data-deli]{color:var(--bad)}
 .lossmsg{margin:0;color:var(--bad);font-weight:700;border:2px solid var(--bad);border-radius:8px;padding:6px 10px;font-size:.9rem}.lossmsg[hidden]{display:none}input.wrong{border:2px solid var(--bad)}
 .two-sum{grid-template-columns:1fr 1fr}
 .pager{display:grid;grid-template-columns:1fr 1fr 1.2fr 1fr 1fr;gap:6px;align-items:center;margin-bottom:4px}.pager strong{text-align:center;font-variant-numeric:tabular-nums;direction:ltr}.pager button{display:grid;justify-items:center;padding:4px 0;font-size:.8rem}
@@ -221,15 +221,15 @@ function lossCheck(){
   if($("f-ocost")){const old=itemByName($("f-name").value.trim()),m=$("restockmsg");if(m){m.hidden=!old;if(old)m.textContent="الصنف ده موجود (متاح "+old.q+"). الكمية اللي هتكتبها هتتزود عليه."}
     const c=Number($("f-ocost").value);show($("f-ocost"),below($("f-price").value||(old?String(old.price):""),c),"✕ غلط: سعر البيع أقل من سعر الشراء، هتبيع بخسارة")}
   if($("iwhole")){const c=Number($("icost").value);show($("iwhole"),below($("iwhole").value,c),"✕ غلط: سعر الجملة أقل من التكلفة")}
-  if($("iprice")){const c=Number($("icost").value);show($("icost"),below($("iprice").value,c),"✕ غلط: سعر البيع أقل من التكلفة")}
+  if($("iprice")){const c=Number($("icost").value);show($("iprice"),below($("iprice").value,c),"✕ غلط: سعر البيع أقل من التكلفة")}
   if(tab==="sale"&&$("f-item")&&$("f-price")){const i=items.find(x=>x.id===$("f-item").value);show($("f-price"),!!i&&below($("f-price").value,unitCost(i)),"✕ السعر ده أقل من تكلفة الصنف")}
 }
 ["input","change","click"].forEach(n=>document.addEventListener(n,()=>setTimeout(lossCheck)));
 document.addEventListener("change",e=>{if(e.target.id==="stockf"){stockF=e.target.value;render()}});
 function itemRow(i){
-  if(editItem===i.id)return `<form data-k="x" data-n="${esc(norm(i.code+" "+i.name+" "+(i.bar||"")))}">${inp("icode","الكود","text",i.code)}${inp("iname","اسم الصنف","text",i.name)}<div class="findrow">${inp("ibar","الباركود","text",i.bar||"")}${iconBtn("edit")}</div><div class="two">${inp("icost","سعر الشراء (التكلفة)","number",unitCost(i)?r2(unitCost(i)):"")}${inp("iprice","سعر البيع قطاعي","number",i.price)}</div><div class="two">${inp("iwhole","سعر البيع جملة","number",i.whole||"")}${inp("iwmin","الجملة من كام قطعة","number",i.wmin||"")}</div>${inp("imin","نبهني لما يوصل لـ","number",i.min)}${inp("iqty","الكمية الموجودة فعلاً","number",i.q)}<div class="grid"><button type="button" data-saveitem="${esc(i.id)}">حفظ التعديل</button><button type="button" class="alt" data-cancelitem="1">رجوع</button></div></form>`;
+  if(editItem===i.id)return `<form data-k="x" data-n="${esc(norm(i.code+" "+i.name+" "+(i.bar||"")))}">${inp("icode","الكود","text",i.code)}${inp("iname","اسم الصنف","text",i.name)}<div class="findrow">${inp("ibar","الباركود","text",i.bar||"")}${iconBtn("edit")}</div><input type="hidden" id="icost" value="${unitCost(i)?r2(unitCost(i)):""}">${inp("iprice","سعر البيع قطاعي","number",i.price)}<div class="two">${inp("iwhole","سعر البيع جملة","number",i.whole||"")}${inp("iwmin","الجملة من كام قطعة","number",i.wmin||"")}</div>${inp("imin","نبهني لما يوصل لـ","number",i.min)}<p><small>الكمية ${i.q} · التكلفة ${money(unitCost(i))}. لو فيهم غلط: من «السجل» دوس «تعديل» على حركة الشراء.</small></p><div class="grid"><button type="button" data-saveitem="${esc(i.id)}">حفظ التعديل</button><button type="button" class="alt" data-cancelitem="1">رجوع</button></div></form>`;
   const c=unitCost(i),loss=isLoss(i),low=i.q<=i.min;
-  return `<details class="item${loss?" loss":""}" data-n="${esc(norm(i.code+" "+i.name+" "+(i.bar||"")))}"><summary class="cols"><span class="nm">${loss?'<b class="x" aria-label="بيع بخسارة">✕</b> ':""}${esc(i.name)}</span><b class="${low?"low":""}">${i.q}</b><span>${c?money(c):"—"}</span><span class="${loss?"low":""}">${money(i.price)}</span></summary><div class="more"><small>كود ${esc(i.code)}${c?" · "+(loss?"خسارة":"ربح")+" القطعة "+money(Math.abs(i.price-c)):""}${i.whole?" · جملة "+money(i.whole)+(i.wmin?" (من "+i.wmin+" قطعة)":"")+(c?" · "+(i.whole<c?"خسارة":"ربح")+" قطعة الجملة "+money(Math.abs(i.whole-c)):""):""}${low?" · الكمية قليلة":""}</small><button class="open" data-edititem="${esc(i.id)}">تعديل</button><button data-deli="${esc(i.id)}">حذف</button></div></details>`;
+  return `<details class="item${loss?" loss":""}" data-n="${esc(norm(i.code+" "+i.name+" "+(i.bar||"")))}"><summary class="cols"><span class="nm">${loss?'<b class="x" aria-label="بيع بخسارة">✕</b> ':""}${esc(i.name)}</span><b class="${low?"low":""}">${i.q}</b><span>${c?money(c):"—"}</span><span class="${loss?"low":""}">${money(i.price)}</span></summary><div class="more"><small>كود ${esc(i.code)}${c?" · "+(loss?"خسارة":"ربح")+" القطعة "+money(Math.abs(i.price-c)):""}${i.whole?" · جملة "+money(i.whole)+(i.wmin?" (من "+i.wmin+" قطعة)":"")+(c?" · "+(i.whole<c?"خسارة":"ربح")+" قطعة الجملة "+money(Math.abs(i.whole-c)):""):""}${low?" · الكمية قليلة":""}</small><button class="open" data-edititem="${esc(i.id)}">تعديل</button>${i.q>0?`<button data-dmg="${esc(i.id)}">تالف أو ضايع</button>`:""}<button data-deli="${esc(i.id)}">حذف</button></div></details>`;
 }
 const stat=(l,v,c="")=>`<div class="stat ${c}"><small>${l}</small><b>${v}</b></div>`;
 
@@ -350,7 +350,7 @@ function report(s,items,all){
   const pickers=repOpen==="d"?date("repday","اليوم",from):repOpen==="r"?`<div class="grid">${date("repfrom","من",from)}${date("repto","إلى",to)}</div>`:"";
   const title=PERIODS.find(x=>x[0]===repOpen)[1],when=from===to?from:"من "+from+" لحد "+to;
   return `<div class="step" data-title="${title} (${when})">${pickers}<p>${from>to?"تاريخ البداية بعد تاريخ النهاية":when}</p>`+
-  [["صافي المبيعات",money(sum.sales)],["عدد الفواتير",inv.size],["مرتجع الزباين",money(sum.ret)],["مجمل الربح",money(sum.profit)],["المصروفات",money(sum.exp)],["فروق الجرد (عجز أو زيادة)",money(sum.diff)],["صافي الربح",money(sum.profit-sum.exp+sum.diff)],["المشتريات",money(sum.buy)],["مرتجع للموردين",money(sum.bret)]].map(x=>row(...x)).join("")+
+  [["صافي المبيعات",money(sum.sales)],["عدد الفواتير",inv.size],["مرتجع الزباين",money(sum.ret)],["مجمل الربح",money(sum.profit)],["المصروفات",money(sum.exp)],["تالف وضايع",money(sum.diff)],["صافي الربح",money(sum.profit-sum.exp+sum.diff)],["المشتريات",money(sum.buy)],["مرتجع للموردين",money(sum.bret)]].map(x=>row(...x)).join("")+
   `<h2>المصروفات بالنوع</h2>${Object.entries(exps).map(([n,v])=>row(esc(n),money(v))).join("")||"<p>مفيش مصروفات.</p>"}
   <h2>أكتر 5 أصناف اتباعت</h2>${top.map(([i,q])=>row(esc(names[i]||""),r2(q))).join("")||"<p>مفيش مبيعات.</p>"}
   <h2>أصناف متباعتش في المدة دي</h2>${idle.map(i=>row(esc(full(i)),"باقي "+i.q)).join("")||"<p>مفيش.</p>"}
@@ -1024,7 +1024,7 @@ function logList(all,parties){
   if(q)L=L.filter(hit);
   const sold=q?L.filter(t=>t.k==="sale"&&!t.void):[];
   const head=q?`<div class="sum"><span><small>حركات</small>${L.length}</span><span><small>قطع اتباعت</small>${r2(sold.reduce((a,t)=>a+t.qty,0))}</span><span><small>بمبلغ</small>${money(sold.reduce((a,t)=>a+t.total,0))}</span></div>`:"";
-  return head+(L.slice(0,q?300:150).map(t=>`<div class="row ${t.void?"void":""}"><div>${label[t.k]} ${esc(names[t.item]||pn[t.party]||t.note||"")} ${t.k==="adj"?"من "+t.from+" إلى "+t.to:t.qty?"× "+t.qty:""}<small>${esc(t.d)}${t.k==="adj"?"":" · "+money(t.k==="recost"?t.cost:t.total)+" ج.م"} ${t.no?"· فاتورة "+t.no:""} ${t.cust?"· "+esc(t.cust):""} ${t.item&&t.note?"· "+esc(t.note):""} ${t.item&&t.party?"· "+esc(pn[t.party]||""):""} ${t.paid!==undefined&&t.paid<t.total?"· آجل "+money(t.total-t.paid):""}</small></div>${t.void?"":`${t.k==="sale"?`<button class="open" data-showinv="${esc(t.inv||t.id)}">فاتورة</button>`:""}${t.k==="sale"?`<button class="open" data-editinv="${esc(t.inv||t.id)}" data-kind="${t.k}">تعديل</button>`:""}<button data-void="${esc(t.id)}">إلغاء</button>`}</div>`).join("")||(q?"<p>مفيش حاجة بالاسم ده.</p>":"<p>لسه مفيش حركات.</p>"));
+  return head+(L.slice(0,q?300:150).map(t=>`<div class="row ${t.void?"void":""}"><div>${label[t.k]} ${esc(names[t.item]||pn[t.party]||t.note||"")} ${t.k==="adj"?(t.dmg?"تالف/ضايع ":"")+"من "+t.from+" إلى "+t.to:t.qty?"× "+t.qty:""}<small>${esc(t.d)}${t.k==="adj"?"":" · "+money(t.k==="recost"?t.cost:t.total)+" ج.م"} ${t.no?"· فاتورة "+t.no:""} ${t.cust?"· "+esc(t.cust):""} ${t.item&&t.note?"· "+esc(t.note):""} ${t.item&&t.party?"· "+esc(pn[t.party]||""):""} ${t.paid!==undefined&&t.paid<t.total?"· آجل "+money(t.total-t.paid):""}</small></div>${t.void?"":`${t.k==="sale"?`<button class="open" data-showinv="${esc(t.inv||t.id)}">فاتورة</button>`:""}${t.k==="sale"?`<button class="open" data-editinv="${esc(t.inv||t.id)}" data-kind="${t.k}">تعديل</button>`:""}${t.k==="buy"?`<button class="open" data-editbuy="${esc(t.id)}">تعديل</button>`:""}<button data-void="${esc(t.id)}">إلغاء</button>`}</div>`).join("")||(q?"<p>مفيش حاجة بالاسم ده.</p>":"<p>لسه مفيش حركات.</p>"));
 }
 document.addEventListener("input",e=>{if(e.target.id!=="findlog")return;lq=e.target.value;const c=calc(tx);$("loglist").innerHTML=logList(c.items,c.parties)});
 function salesList(){
@@ -1158,29 +1158,78 @@ const ask=q=>new Promise(done=>{
   box.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;box.remove();done(b.dataset.a==="1")});
   document.body.appendChild(box);
 });
-const choose=(q,opts)=>new Promise(done=>{
+/* نافذة فيها خانات أرقام */
+const askNum=(title,fields)=>new Promise(done=>{
   const box=document.createElement("div");box.id="ask";box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");
-  box.innerHTML=`<div><p>${esc(q)}</p><div class="grid" style="grid-template-columns:1fr">${opts.map(([k,t],i)=>`<button type="button" ${i?'class="alt"':""} data-a="${k}">${t}</button>`).join("")}</div></div>`;
-  box.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;box.remove();done(b.dataset.a)});
+  box.innerHTML=`<div><p>${esc(title)}</p>${fields.map(([k,l,v])=>`<label>${l}<input id="${k}" type="number" inputmode="decimal" min="0" step="any" value="${v}"></label>`).join("")}<div class="grid"><button type="button" data-a="1">حفظ</button><button type="button" class="alt" data-a="0">رجوع</button></div></div>`;
+  box.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;const v=b.dataset.a==="1"?fields.map(f=>box.querySelector("#"+f[0]).value):null;box.remove();done(v)});
   document.body.appendChild(box);
 });
-/* غلطة في الشراء: نصلح آخر فاتورة شراء للصنف، والخزينة تتظبط لوحدها */
-async function planFix(it,dq,cost,recost){
-  const at=tx.map(t=>!t.void&&t.k==="buy"&&t.item===it.id).lastIndexOf(true),buy=tx[at];
-  if(!buy){say("مفيش فاتورة شراء للصنف ده عشان تتصلح");return null}
-  const qty=r2(buy.qty+dq);
-  if(!(qty>0)){say("الغي فاتورة الشراء من «السجل» بدل التعديل");return null}
-  const total=r2(qty*(recost?cost:buy.total/buy.qty)),change=new Map([[buy.id,{qty,total,...(recost?{fr:0}:{}),...(buy.paid!==undefined?{paid:buy.paid>=buy.total?total:Math.min(buy.paid,total)}:{})}]]);
-  if(recost)for(const t of tx.slice(at+1))if(!t.void&&t.k==="recost"&&t.item===it.id)change.set(t.id,{void:true});
-  if(calc(tx.map(t=>change.has(t.id)?{...t,...change.get(t.id)}:t)).bad){say("مينفعش: اتباع منه أكتر من الكمية دي");return null}
-  const d=r2(total-buy.total),cash=buy.paid!==undefined&&buy.paid<buy.total?"":d>0?"\nهيتخصم من الخزينة "+money(d)+" ج.م.":d<0?"\nهيرجع للخزينة "+money(-d)+" ج.م.":"";
-  if(!await ask("هيتعدل آخر شراء لـ«"+it.name+"»"+(buy.no?" (فاتورة "+buy.no+")":"")+": "+buy.qty+" قطعة بـ"+money(buy.total)+" تبقى "+qty+" قطعة بـ"+money(total)+"."+cash+" تمام؟"))return null;
-  return change;
-}
-async function applyFix(change){
+/* يطبّق تغييرات على سجلات موجودة (ممكن تكون في أكتر من شهر) */
+async function applyChange(change,ok){
   const keys=Object.keys(months).filter(k=>months[k].some(t=>change.has(t.id)));
-  for(const k of keys)if(!await save(k,months[k].map(t=>change.has(t.id)?{...t,...change.get(t.id)}:t),"اتصلحت فاتورة الشراء ✓"))return;
+  for(const k of keys)if(!await save(k,months[k].map(t=>change.has(t.id)?{...t,...change.get(t.id)}:t),ok))return false;
+  return true;
 }
+const withChange=(list,change)=>list.map(t=>change.has(t.id)?{...t,...change.get(t.id)}:t);
+/* بيانات شراء بعد التعديل، مع الاحتفاظ بالأصل */
+const newBuy=(t,qty,total)=>({qty,total,fr:0,was:t.was||{qty:t.qty,total:t.total},...(t.paid!==undefined?{paid:t.paid>=t.total?total:Math.min(t.paid,total)}:{})});
+async function editBuy(id){
+  const t=tx.find(x=>x.id===id&&x.k==="buy"&&!x.void);if(!t||!ready||busy)return say("استنى لحظة وحاول تاني");
+  const it=calc(tx).all.find(i=>i.id===t.item),name=it?.name||"الصنف";
+  const v=await askNum("تعديل شراء «"+name+"»",[["eq","الكمية",t.qty],["ep","سعر شراء القطعة",r2(t.total/t.qty)]]);if(!v)return;
+  const qty=r2(Number(v[0])),price=Number(v[1]);
+  if(!(qty>0)||!(price>0))return say("اكتب الكمية والسعر. لو عايز تلغي الشراء دوس «إلغاء»");
+  const total=r2(qty*price);if(qty===t.qty&&Math.abs(total-t.total)<.005)return;
+  const change=new Map([[t.id,newBuy(t,qty,total)]]);
+  for(const x of tx.slice(tx.indexOf(t)+1))if(!x.void&&x.k==="recost"&&x.item===t.item)change.set(x.id,{void:true});
+  if(calc(withChange(tx,change)).bad)return say("مينفعش: الكمية أقل من اللي خرج منه (بيع أو تالف)");
+  const d=r2(total-t.total),credit=t.paid!==undefined&&t.paid<t.total;
+  if(!await ask("الشراء هيبقى "+qty+" قطعة بـ"+money(total)+" بدل "+t.qty+" بـ"+money(t.total)+"."+(credit||!d?"":d>0?" هيتخصم من الخزينة "+money(d)+".":" هيرجع للخزينة "+money(-d)+".")+" تمام؟"))return;
+  await applyChange(change,"اتعدل الشراء ✓");
+}
+/* تحويل تعديلات المخزون القديمة (والأصناف المحذوفة وفيها رصيد) لتصليح في فواتير الشراء */
+const isOld=t=>!t.void&&(t.k==="recost"||(t.k==="adj"&&!t.dmg));
+function planClean(){
+  const now=calc(tx);let list=tx.slice();const change=new Map(),skipped=[];
+  const ids=new Set(tx.filter(isOld).map(t=>t.item));
+  for(const i of now.all)if(i.del&&i.q>0)ids.add(i.id);
+  for(const id of ids){
+    const it=now.all.find(i=>i.id===id);if(!it)continue;
+    const mine=new Map(),buys=list.filter(t=>!t.void&&t.k==="buy"&&t.item===id).map(t=>({t,qty:t.qty,unit:t.total/t.qty}));
+    let dq=0,last=-1,cost=0;
+    list.forEach((t,n)=>{if(!isOld(t)||t.item!==id)return;mine.set(t.id,{void:true});if(t.k==="adj")dq+=t.qty;else{last=n;cost=t.cost}});
+    if(it.del)dq-=it.q;
+    for(const b of buys)if(last>=0&&list.indexOf(b.t)<last)b.unit=cost;
+    dq=r2(dq);
+    if(dq>0){if(!buys.length){skipped.push(it.name);continue}buys[buys.length-1].qty=r2(buys[buys.length-1].qty+dq)}
+    else for(let n=buys.length-1;n>=0&&dq<0;n--){const cut=Math.min(buys[n].qty,-dq);buys[n].qty=r2(buys[n].qty-cut);dq=r2(dq+cut)}
+    if(dq<0){skipped.push(it.name);continue}
+    for(const b of buys){const total=r2(b.qty*b.unit);
+      if(!b.qty)mine.set(b.t.id,{void:true});else if(b.qty!==b.t.qty||Math.abs(total-b.t.total)>.004)mine.set(b.t.id,newBuy(b.t,b.qty,total))}
+    const next=withChange(list,mine),after=calc(next).all.find(i=>i.id===id);
+    if(calc(next).bad||(!it.del&&Math.abs(after.q-it.q)>.001)){skipped.push(it.name);continue}
+    list=next;for(const [k,v] of mine)change.set(k,v);
+  }
+  return {change,skipped,before:now.s,after:calc(list)};
+}
+const needsClean=()=>tx.some(isOld)||calc(tx).all.some(i=>i.del&&i.q>0);
+async function runClean(){
+  if(!ready||busy)return say("استنى لحظة وحاول تاني");
+  const p=planClean();if(!p.change.size)return say("مفيش حاجة تتنضف");
+  if(!await ask("التعديلات القديمة هتتحسب تصليح لفواتير الشراء. الخزينة من "+money(p.before.cash)+" هتبقى "+money(p.after.s.cash)+"."+(p.skipped.length?" مش هيتغير: "+p.skipped.join("، ")+".":"")+" تمام؟"))return;
+  if(await applyChange(p.change,"اتنضفت ✓"))say("اتنضفت ✓");
+}
+async function damage(id){
+  const it=calc(tx).items.find(i=>i.id===id);if(!it)return;
+  const v=await askNum("تالف أو ضايع من «"+it.name+"» (الموجود "+it.q+")",[["dq","كام قطعة باظت أو ضاعت؟",""]]);if(!v)return;
+  const qty=r2(Number(v[0]));if(!(qty>0)||qty>it.q)return say("اكتب عدد من 1 لـ"+it.q);
+  await add({k:"adj",item:it.id,qty:-qty,from:it.q,to:r2(it.q-qty),total:0,dmg:1});
+}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.editbuy)editBuy(b.dataset.editbuy);
+  if(b.dataset.dmg)damage(b.dataset.dmg);
+  if(b.id==="cleanold")runClean()});
 function saleView(items){
   if(gridFor!==cart){grid=cart.map(l=>({name:items.find(i=>i.id===l.item)?.name||"",item:l.item,qty:String(l.qty),price:String(l.price),manual:true}));gridFor=cart}
   if(!grid.length||grid[grid.length-1].name)grid.push(emptyRow());
@@ -1299,7 +1348,8 @@ function render(){
   const {items,all,parties,book,s}=calc(tx),stock=items.reduce((a,i)=>a+i.v,0);let h="";
   if(tab==="home"){
     const low=items.filter(i=>i.q<=i.min);
-    h=`<div class="grid"><button type="button" class="stat hero peek" id="peek" aria-pressed="${cashShow}"><small>الخزينة · ${cashShow?"دوس للإخفاء":"دوس للإظهار"}</small><b>${cashShow?money(s.cash)+" ج.م":"••••••"}</b></button>${stat("مبيعات الشهر",money(s.msales))}${stat("مجمل ربح الشهر",money(s.mprofit))}${stat("مصروفات الشهر",money(s.exp))}${stat("فروق الجرد (الشهر)",money(s.mdiff))}${stat("صافي ربح الشهر",money(s.mprofit-s.exp+s.mdiff))}${stat("بضاعة بالتكلفة",money(stock))}${stat("ليك (الكناش)",money(owed(parties,1)))}${stat("عليك (الكناش)",money(owed(parties,-1)))}</div>`;
+    h=`<div class="grid"><button type="button" class="stat hero peek" id="peek" aria-pressed="${cashShow}"><small>الخزينة · ${cashShow?"دوس للإخفاء":"دوس للإظهار"}</small><b>${cashShow?money(s.cash)+" ج.م":"••••••"}</b></button>${stat("مبيعات الشهر",money(s.msales))}${stat("مجمل ربح الشهر",money(s.mprofit))}${stat("مصروفات الشهر",money(s.exp))}${s.mdiff?stat("تالف وضايع (الشهر)",money(s.mdiff)):""}${stat("صافي ربح الشهر",money(s.mprofit-s.exp+s.mdiff))}${stat("بضاعة بالتكلفة",money(stock))}${stat("ليك (الكناش)",money(owed(parties,1)))}${stat("عليك (الكناش)",money(owed(parties,-1)))}</div>`;
+    if(needsClean())h+=`<p><button type="button" id="cleanold">نضّف التعديلات القديمة</button></p>`;
     if(!items.length)h+=`<p>ابدأ من تحت: سجّل رأس المال من «رأس المال» في القايمة ⋮، وضيف أول صنف من «فاتورة شراء»، بالكمية وسعر الشراء، وبعدها «فاتورة بيع».</p>`;
     if(low.length)h+=`<h2>أصناف قربت تخلص</h2>`+low.map(i=>`<div class="row"><div>${esc(full(i))}</div><b class="low">${i.q}</b></div>`).join("");
   }
@@ -1389,28 +1439,16 @@ document.addEventListener("click",async e=>{
   if(b.dataset.cancelitem){editItem=null;say("");render()}
   if(b.dataset.saveitem){
     const items=calc(tx).items,it=items.find(i=>i.id===b.dataset.saveitem),name=$("iname").value.trim();
-    const code=toCode($("icode").value)||it.code,price=r2(Number($("iprice").value)),min=Number($("imin").value)||0,raw=$("iqty").value,q=r2(Number(raw)),dq=r2(q-it.q);
+    const code=toCode($("icode").value)||it.code,price=r2(Number($("iprice").value)),min=Number($("imin").value)||0;
     if(!name)return say("اكتب اسم الصنف");
     if(items.some(i=>i.id!==it.id&&itemKey(i.name)===itemKey(name)))return say("فيه صنف تاني بنفس الاسم");
     if(codeTaken(code,it.id))return say("الكود "+code+" متسجل لصنف تاني");
     const bar=toBar($("ibar").value);if(bar&&barTaken(bar,it.id))return say("الباركود ده متسجل لصنف تاني");
-    if(raw===""||q<0||price<0)return say("راجع الكمية والسعر");
-    const cost=r2(Number($("icost").value)||0),recost=cost>0&&Math.abs(cost-r2(unitCost(it)))>.004;
-    if(cost<0)return say("راجع سعر الشراء");
-    if(dq>0&&!it.u&&!cost)return say("اكتب سعر الشراء عشان تزود الكمية");
+    if(price<0)return say("راجع السعر");
     if(!ready||busy)return say("استنى لحظة وحاول تاني");
     const whole=r2(Number($("iwhole").value)||0),wmin=Number($("iwmin").value)||0;
     if(whole<0||wmin<0)return say("راجع سعر الجملة");
-    let why="",fix=null;
-    if(recost||dq){
-      why=await choose("غيرت "+(dq&&recost?"الكمية والتكلفة":dq?"الكمية":"التكلفة")+". ليه؟",[["buy","كانت غلطة في فاتورة الشراء (الخزينة تتظبط)"],["inv","جرد: عجز أو زيادة أو تلف (ربح أو خسارة)"],["no","إلغاء"]]);
-      if(why==="no")return;
-      if(why==="buy"&&!(fix=await planFix(it,dq,cost,recost)))return;
-    }
-    editItem=null;await patch(it.id,{code,name,price,whole,wmin,min,bar},"تم التعديل ✓");
-    if(fix)await applyFix(fix);
-    else{if(recost)await add({k:"recost",item:it.id,cost,total:0});
-      if(dq)await add({k:"adj",item:it.id,qty:dq,from:it.q,to:q,total:0})}}
+    editItem=null;await patch(it.id,{code,name,price,whole,wmin,min,bar},"تم التعديل ✓")}
   if(b.dataset.deli){const it=calc(tx).items.find(i=>i.id===b.dataset.deli);
     if(it.q>0)return say("مينفعش تحذف «"+it.name+"» وفيه "+it.q+" قطعة. صفّر الكمية من «تعديل» الأول");
     if(b.textContent!=="متأكد؟"){b.textContent="متأكد؟";return}
@@ -1673,7 +1711,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="c6a6e87681",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="50bef409b2",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
