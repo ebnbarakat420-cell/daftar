@@ -1221,16 +1221,19 @@ const newBuy=(t,qty,total)=>({qty,total,fr:0,was:t.was||{qty:t.qty,total:t.total
 async function editBuy(id){
   const t=tx.find(x=>x.id===id&&x.k==="buy"&&!x.void);if(!t||!ready||busy)return say("استنى لحظة وحاول تاني");
   const it=calc(tx).all.find(i=>i.id===t.item),name=it?.name||"الصنف";
-  const v=await askNum("تعديل شراء «"+name+"»",[["eq","الكمية",t.qty],["ep","سعر شراء القطعة",r2(t.total/t.qty)]]);if(!v)return;
+  /* زيادة أو عجز على الصنف: بتتلم في فاتورة الشرا */
+  const adjs=tx.filter(x=>!x.void&&x.k==="adj"&&x.item===t.item),dq=r2(adjs.reduce((a,x)=>a+x.qty,0)),dn=dq?(dq>0?"زيادة ":"عجز ")+Math.abs(dq):"";
+  const v=await askNum("تعديل شراء «"+name+"»"+(dn?" · عليه "+dn+"، والكمية تحت محسوبة بيها":""),[["eq",dn?"الكمية اللي اشتريتها فعلاً":"الكمية",Math.max(0,r2(t.qty+dq))],["ep","سعر شراء القطعة",r2(t.total/t.qty)]]);if(!v)return;
   const qty=r2(Number(v[0])),price=Number(v[1]);
   if(!(qty>0)||!(price>0))return say("اكتب الكمية والسعر. لو عايز تلغي الشراء دوس «إلغاء»");
-  const total=r2(qty*price);if(qty===t.qty&&Math.abs(total-t.total)<.005)return;
+  const total=r2(qty*price);if(!adjs.length&&qty===t.qty&&Math.abs(total-t.total)<.005)return;
   const change=new Map([[t.id,newBuy(t,qty,total)]]);
   for(const x of tx.slice(tx.indexOf(t)+1))if(!x.void&&x.k==="recost"&&x.item===t.item)change.set(x.id,{void:true});
+  for(const x of adjs)change.set(x.id,{void:true});
   if(calc(withChange(tx,change)).bad)return say("مينفعش: الكمية أقل من اللي خرج منه (بيع أو تالف)");
   const d=r2(total-t.total),credit=t.paid!==undefined&&t.paid<t.total;
-  if(!await ask("الشراء هيبقى "+qty+" قطعة بـ"+money(total)+" بدل "+t.qty+" بـ"+money(t.total)+"."+(credit||!d?"":d>0?" هيتخصم من الخزينة "+money(d)+".":" هيرجع للخزينة "+money(-d)+".")+" تمام؟"))return;
-  await applyChange(change,"اتعدل الشراء ✓");
+  if(!await ask("الشراء هيبقى "+qty+" قطعة بـ"+money(total)+" بدل "+t.qty+" بـ"+money(t.total)+"."+(credit||!d?"":d>0?" هيتخصم من الخزينة "+money(d)+".":" هيرجع للخزينة "+money(-d)+".")+(dn?" وخانة الـ"+dn+" هتتشال.":"")+" تمام؟"))return;
+  if(await applyChange(change,"اتعدل الشراء ✓"))say("اتعدل الشراء ✓");
 }
 /* تحويل تعديلات المخزون القديمة (والأصناف المحذوفة وفيها رصيد) لتصليح في فواتير الشراء */
 const isOld=t=>!t.void&&(t.k==="recost"||(t.k==="adj"&&!t.dmg));
@@ -1381,6 +1384,7 @@ function diffView(c){
 /* تعديل جرد أو عد خزينة: تكتب الرقم الصح وكل الخانات تتحسب من جديد */
 async function editDiff(id){
   const n=tx.findIndex(x=>x.id===id&&!x.void),t=tx[n];if(!t||!ready||busy)return say("استنى لحظة وحاول تاني");
+  if(t.k==="adj"){const b=[...tx].reverse().find(x=>!x.void&&x.k==="buy"&&x.item===t.item);if(b)return editBuy(b.id)}
   const prev=calc(tx.slice(0,n)),cash=t.k==="cnt",it=cash?null:prev.all.find(i=>i.id===t.item);if(!cash&&!it)return;
   const from=cash?r2(prev.s.cash):it.q,now=r2(from+(cash?t.total:t.qty));
   const v=await askNum(cash?"الفلوس اللي كانت معاك فعلاً (البرنامج كان حاسب "+money(from)+")":"العدد الصح لـ«"+it.name+"» (البرنامج كان حاسب "+from+")",[["ev",cash?"المبلغ":"العدد",now]]);if(!v)return;
@@ -1818,7 +1822,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="6e319ee154",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="5d65c22148",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
