@@ -1513,6 +1513,19 @@ function voucherTable(v){
   ${v.lines.map((l,i)=>`<tr><td><b>${i+1}. ${esc(l.acc)}</b><small>${esc(l.desc.join("، "))}</small></td><td class="good">${l.v>0?money(l.v):""}</td><td class="low">${l.v<0?money(-l.v):""}</td><td>${money(l.bal)}</td></tr>`).join("")}
   </tbody><tfoot><tr><td>إجمالي الحركات (${v.lines.length})</td><td class="good">${money(v.in)}</td><td class="low">${money(v.out)}</td><td>${money(v.end)}</td></tr></tfoot></table>`;
 }
+const COUNT=[["vc-cash","كاش في الدرج"],["vc-card","صراف / فيزا"],["vc-wallet","محفظة / إنستاباي"],["vc-other","أي حاجة تانية"]];
+function counted(){
+  const parts=COUNT.map(([id,l])=>{const raw=digits($(id)?.value.trim()||"").replace(/[٬,]/g,"").replace("٫",".");return {l,raw,v:Number(raw)}}).filter(x=>x.raw!=="");
+  return {parts,bad:parts.some(x=>!(x.v>=0)),total:r2(parts.reduce((a,x)=>a+(x.v||0),0))};
+}
+function countResult(book){
+  const c=$("vc-cash")?counted():{parts:[],total:0},row=(a,b,k="")=>`<div class="row"><div>${a}</div><b class="${k}">${b}</b></div>`;
+  if(!c.parts.length)return row("المفروض معاك",money(book));
+  if(c.bad)return `<p class="low">فيه خانة مكتوب فيها حاجة غير الأرقام</p>`;
+  const d=r2(c.total-book);
+  return row("المفروض معاك",money(book))+row("مجموع اللي عديته",money(c.total))+row(!d?"<b>متطابق ✓</b>":d<0?"<b>عجز (ناقص)</b>":"<b>زيادة</b>",money(Math.abs(d)),d<0?"low":"good");
+}
+document.addEventListener("input",e=>{if(e.target.classList?.contains("vc"))$("vres").innerHTML=countResult(r2(calc(tx).s.cash))});
 function closeView(s){
   const d=vday||today(),v=voucher(s.cd,d),now=d===today(),i=v.days.indexOf(d);
   const nav=(t,to,off)=>`<button type="button" class="alt" data-vday="${off?"":to}" ${off?"disabled":""}>${t}</button>`;
@@ -1521,9 +1534,11 @@ function closeView(s){
   return `<h2>سند يومية الخزينة</h2>
   <div class="vbar">${nav("⏮ أول",v.days[0],i<=0)}${nav("◀ سابق",v.days[i-1],i<=0)}${nav("لاحق ▶",v.days[i+1],i>=v.days.length-1)}${nav("آخر ⏭",v.days[v.days.length-1],i>=v.days.length-1)}</div>
   <div class="sum">${info("رقم السند",v.n)}${info("التاريخ",esc(d))}${info("الحالة",`<em class="${v.done&&!v.after?"good":"low"}">${v.state}</em>`)}</div>
-  <div class="sum">${info("صافي المبيعات",money(net))}${info("منها آجل",money(credit))}${info("الصندوق","خزينة المحل")}</div>
+  <div class="vbig"><small>${now?"بعت النهارده":"مبيعات اليوم ده"} (${new Set(sales.filter(t=>t.k==="sale").map(t=>t.inv||t.id)).size} فاتورة)</small><b>${money(net)}</b></div>
+  <div class="sum">${info("كاش ومدفوع",money(r2(net-credit)))}${info("آجل (لسه متقبضش)",money(credit))}</div>
   <div class="vbig"><small>الرصيد السابق</small><b>${money(v.opening)}</b></div>
   ${voucherTable(v)}
+  ${v.done?`<p><small>وقت الترحيل: ${esc(v.done.note||"")}</small></p>`:""}
   <div class="vbig"><small>${now?"المفروض معاك دلوقتي":"رصيد آخر اليوم"}</small><b>${money(v.end)}</b></div>
   ${now?`<h3>أضف سطر للسند</h3>
   <label>الحساب<select id="vacc">${costTypes().map(x=>`<option value="c:${esc(x)}">مصروف ${esc(x)}</option>`).join("")}<option value="c:أخرى">مصروف تاني</option><option value="out">سحبت لنفسي</option><option value="in">حطيت في الخزينة</option></select></label>
@@ -1531,7 +1546,9 @@ function closeView(s){
   <button type="button" class="alt" id="vadd">أضف السطر</button>
   <p><small>قبض ودفع العملاء والموردين من «الكناش»، وبينزل هنا لوحده.</small></p>
   <h3>ترحيل السند</h3>
-  <label>عد الفلوس واكتبها<input id="closecash" inputmode="decimal" autocomplete="off"></label>
+  <p><small>عد فلوس المحل في كل مكان واكتبها. اللي مفيش فيه حاجة سيبه فاضي.</small></p>
+  <div class="grid">${COUNT.map(([id,l])=>`<label>${l}<input id="${id}" class="vc" inputmode="decimal" autocomplete="off"></label>`).join("")}</div>
+  <div id="vres">${countResult(v.end)}</div>
   <button type="button" class="save" id="doclose">ترحيل السند (قفل اليوم)</button>`:""}
   <div class="grid" style="margin-top:12px"><button type="button" class="alt" id="vprint">طباعة / PDF</button><button type="button" class="alt" id="vshare">إرسال</button></div>
   <p><button type="button" class="alt" id="bknow">خد نسخة احتياطية</button></p>`;
@@ -1545,20 +1562,20 @@ async function addLine(){
 }
 async function closeDay(){
   if(!ready||busy)return say("استنى لحظة وحاول تاني");
-  const raw=digits($("closecash").value.trim()),v=Number(raw);if(raw===""||!(v>=0))return say("اكتب الفلوس اللي معاك");
-  const book=r2(calc(tx).s.cash),d=r2(v-book),word=d<0?"عجز":"زيادة";
-  if(!await ask("البرنامج بيقول "+money(book)+" وانت معاك "+money(v)+". "+(d?word+" "+money(Math.abs(d))+" هيتسجل.":"مظبوط.")+" أرحّل السند؟"))return;
-  await add({k:"cnt",total:d,close:1,note:d?word+" خزينة":"مظبوطة"});
+  const c=counted();if(!c.parts.length||c.bad)return say("اكتب الفلوس اللي معاك بالأرقام");
+  const book=r2(calc(tx).s.cash),d=r2(c.total-book),word=d<0?"عجز":"زيادة";
+  if(!await ask("المفروض "+money(book)+" وانت عديت "+money(c.total)+". "+(d?word+" "+money(Math.abs(d))+" هيتسجل.":"متطابق.")+" أرحّل السند؟"))return;
+  await add({k:"cnt",total:d,close:1,note:c.parts.map(x=>x.l+" "+money(x.v)).join(" · ")+" · "+(d?word+" "+money(Math.abs(d)):"متطابق")});
 }
 function printVoucher(){
   const v=voucher(calc(tx).s.cd,vday||today());
   let p=$("print");if(!p){p=document.createElement("div");p.id="print";document.body.appendChild(p)}
-  p.className="doc";p.innerHTML=`<h2>${esc(document.querySelector("#top h1").textContent)}</h2><h3>سند يومية الخزينة رقم ${v.n} · ${esc(v.d)} · ${v.state}</h3>${voucherTable(v)}<p>عدّها: ............ &nbsp; التوقيع: ............</p>`;
+  p.className="doc";p.innerHTML=`<h2>${esc(document.querySelector("#top h1").textContent)}</h2><h3>سند يومية الخزينة رقم ${v.n} · ${esc(v.d)} · ${v.state}</h3>${voucherTable(v)}<p>${esc(v.done?.note||"")}</p><p>التوقيع: ............</p>`;
   window.print();
 }
 async function shareVoucher(){
   const v=voucher(calc(tx).s.cd,vday||today());
-  const text=["سند يومية الخزينة رقم "+v.n+" · "+v.d+" · "+v.state,"الرصيد السابق: "+money(v.opening),...v.lines.map((l,i)=>(i+1)+") "+l.acc+(l.desc.length?" ("+l.desc.join("، ")+")":"")+": "+(l.v>0?"+":"−")+money(Math.abs(l.v))),"داخل: "+money(v.in)+" · خارج: "+money(v.out),"رصيد آخر اليوم: "+money(v.end)].join("\n");
+  const text=["سند يومية الخزينة رقم "+v.n+" · "+v.d+" · "+v.state,"الرصيد السابق: "+money(v.opening),...v.lines.map((l,i)=>(i+1)+") "+l.acc+(l.desc.length?" ("+l.desc.join("، ")+")":"")+": "+(l.v>0?"+":"−")+money(Math.abs(l.v))),"داخل: "+money(v.in)+" · خارج: "+money(v.out),"رصيد آخر اليوم: "+money(v.end),v.done?.note||""].join("\n");
   try{if(navigator.share){await navigator.share({text});return}}catch(e){if(e?.name==="AbortError")return}
   try{await navigator.clipboard.writeText(text);say("السند اتنسخ ✓ الصقه في واتساب")}catch(_){say("الإرسال مش متاح على الجهاز ده")}
 }
@@ -2058,7 +2075,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="1693a3fe26",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="25095e4717",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
