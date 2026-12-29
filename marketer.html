@@ -44,6 +44,10 @@ if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(
 
 let A,F,auth,db,me=null,mine=null,catalog=[],orders=[],shopName="",tab="new",mode="up",stops=[],started=false,sending=false;
 const form={cust:"",phone:"",address:"",map:"",when:"",fee:"",note:""};let cart=[],find="";
+const PHONE_AT="@phone.qasr-daftar.firebaseapp.com";
+const phoneNum=v=>{let n=digits(v).replace(/[\s()+-]/g,"");if(!/^\d{8,15}$/.test(n))return "";n=n.replace(/^00/,"");if(/^201\d{9}$/.test(n))n="0"+n.slice(2);else if(/^9665\d{8}$/.test(n))n="0"+n.slice(3);return n};
+const loginId=v=>{v=String(v).trim();if(v.includes("@"))return v;const n=phoneNum(v);return n?"m"+n+PHONE_AT:""};
+const shownPhone=m=>String(m||"").endsWith(PHONE_AT)?m.slice(1,-PHONE_AT.length):"";
 async function boot(){
   if(!shop){view.innerHTML="<p>افتح البرنامج من اللينك اللي المحل بعتهولك.</p>";return}
   try{const [app,a,f]=await Promise.all([import(SDK+"app.js"),import(SDK+"auth.js"),import(SDK+"firestore.js")]);A=a;F=f;
@@ -66,13 +70,13 @@ function watch(){
 function gate(){
   const up=mode==="up";
   view.innerHTML=`<div class="tabs"><button type="button" data-mode="up" aria-pressed="${up}">حساب جديد</button><button type="button" data-mode="in" aria-pressed="${!up}">دخول</button></div>
-  <label>الإيميل<input id="mail" type="email" autocomplete="username" dir="ltr"></label><label>الرقم السري (6 على الأقل)<input id="pass" type="password" autocomplete="${up?"new-password":"current-password"}" dir="ltr"></label>
+  <label>رقم الموبايل أو الإيميل<input id="mail" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr"></label><label>الرقم السري (6 على الأقل)<input id="pass" type="password" autocomplete="${up?"new-password":"current-password"}" dir="ltr"></label>
   <button type="button" class="wide" id="go">${up?"إنشاء الحساب":"دخول"}</button>`;
 }
 function draw(fromData){
   if(!me||mine===null)return;
   if(fromData&&document.activeElement?.matches("input,textarea"))return;
-  if(mine===false){view.innerHTML=`<h2>بياناتك</h2><label>اسمك<input id="myname"></label><label>رقم موبايلك<input id="myphone" inputmode="tel"></label><button type="button" class="wide" id="join">ابعت طلب الانضمام</button>`;return}
+  if(mine===false){view.innerHTML=`<h2>بياناتك</h2><label>اسمك<input id="myname"></label><label>رقم موبايلك<input id="myphone" inputmode="tel" value="${esc(shownPhone(me.email))}"></label><button type="button" class="wide" id="join">ابعت طلب الانضمام</button>`;return}
   if(!mine.ok){view.innerHTML=`<h2>أهلاً ${esc(mine.name)}</h2><p>طلبك اتبعت. استنى صاحب المحل يوافق، والشاشة هتفتح لوحدها.</p>`;return}
   const tabs=`<div class="tabs"><button type="button" data-tab="new" aria-pressed="${tab==="new"}">طلب جديد</button><button type="button" data-tab="list" aria-pressed="${tab==="list"}">طلباتي (${orders.length})</button></div>`;
   view.innerHTML=tabs+(tab==="new"?newView():listView());
@@ -130,9 +134,9 @@ document.addEventListener("click",async e=>{const b=e.target.closest("button");i
   if(d.del!==undefined){cart.splice(Number(d.del),1);$("cart").innerHTML=cartView();totals()}
   if(b.id==="send")send(b);
   if(b.id==="out"){await A.signOut(auth);location.reload()}
-  if(b.id==="go"){const m=$("mail").value.trim(),p=$("pass").value;if(!m||p.length<6)return say("اكتب الإيميل ورقم سري 6 على الأقل");b.disabled=true;
+  if(b.id==="go"){const typed=$("mail").value.trim(),m=loginId(typed),p=$("pass").value;if(!typed||p.length<6)return say("اكتب الموبايل أو الإيميل، ورقم سري 6 على الأقل");if(!m)return say("رقم الموبايل أو الإيميل مكتوب غلط");b.disabled=true;
     try{await (mode==="up"?A.createUserWithEmailAndPassword(auth,m,p):A.signInWithEmailAndPassword(auth,m,p))}
-    catch(x){b.disabled=false;say(x?.code==="auth/email-already-in-use"?"الإيميل ده عنده حساب، دوس «دخول»":x?.code==="auth/invalid-email"?"الإيميل مكتوب غلط":"الإيميل أو الرقم السري غلط")}}
+    catch(x){b.disabled=false;say(x?.code==="auth/email-already-in-use"?"ده عنده حساب خلاص، دوس «دخول»":x?.code==="auth/invalid-email"?"الإيميل مكتوب غلط":x?.code==="auth/network-request-failed"?"مفيش نت":"الموبايل/الإيميل أو الرقم السري غلط")}}
   if(b.id==="join"){const name=$("myname").value.trim(),phone=digits($("myphone").value.trim());if(!name||!phone)return say("اكتب اسمك ورقمك");b.disabled=true;
     try{await F.setDoc(F.doc(db,"shops",shop,"marketers",me.uid),{name,phone,ok:false})}catch(_){b.disabled=false;say("متبعتش. قول لصاحب المحل يفعّل المسوقين")}}
 });
