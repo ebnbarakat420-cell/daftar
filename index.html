@@ -137,6 +137,8 @@ nav .mg button{border-radius:0;margin:0;padding:8px 10px;width:100%;justify-cont
 nav .mg button:last-child{border-bottom:0}
 nav .mg button i{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:rgba(20,83,60,.1);color:var(--brand);flex:none}
 nav .mg button[aria-current="page"] i{background:rgba(255,255,255,.18);color:var(--on)}
+.mko{border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0;background:var(--card)}.mko small{display:block}.mkh{display:flex;justify-content:space-between}
+.mkf{border:2px solid var(--gold);border-radius:14px;padding:8px 10px;margin:10px 0}.mkf summary{cursor:pointer}.mkf summary small{display:block;opacity:.75}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap">
 <div class="wrap"><header id="top"><h1>مبيعات قـصـر الـهـوانـم ⦗99⦘</h1><button type="button" id="menu" aria-label="القايمة" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></header><p id="msg" role="status">بيتم تحميل البيانات…</p><main id="view"></main></div>
@@ -144,9 +146,9 @@ nav .mg button[aria-current="page"] i{background:rgba(255,255,255,.18);color:var
 <div id="inv" role="dialog" aria-modal="true" aria-label="الفاتورة" hidden></div>
 <div id="drawer" hidden><nav id="nav"></nav></div>
 <script>
-const ICONS={slow:"M21 13A9 9 0 1111 3a7 7 0 0010 10z",dlv:"M2 6h11v10H2zM13 10h5l4 4v2h-9M6 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z",err:"M12 3l10 18H2zM12 10v5M12 18v.5",close:"M6 3h12v18H6zM9 8h6M9 12h6M9 16l2 2 4-4",lbl:"M4 5v14M7 5v14M11 5v14M14 5v14M17 5v14M20 5v14",staff:"M12 4a4 4 0 100 8 4 4 0 000-8zM4 20c0-4 4-6 8-6s8 2 8 6",jard:"M9 4h6v3H9zM9 5H6v15h12V5h-3M9 14l2 2 4-4",bal:"M12 3v18M5 21h14M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z",quotes:"M6 2h9l4 4v16H6zM15 2v4h4M9 11h7M9 15h7M9 19h4",sup:"M2 7h11v10H2zM13 10h5l4 3v4h-9M6 19h.01M18 19h.01M5 12h5M7.500 9.500v5",best:"M7 4h10v5a5 5 0 01-10 0zM7 6H4a3 3 0 003 4M17 6h3a3 3 0 01-3 4M12 14v4M8 21h8M9 18h6",sales:"M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",store:"M3 21V8l9-5 9 5v13M7 21v-8h10v8M7 17h10",low:"M12 3l10 18H2zM12 10v5M12 18h.01",rep:"M4 20V10M10 20V4M16 20v-7M22 20H2",cap:"M3 7h18v13H3zM3 7l3-3h12l3 3M16 13h2",home:"M3 11l9-8 9 8M5 10v11h14V10",sale:"M3 4h3l2 12h10l3-9H7M9 20h.01M17 20h.01",buy:"M12 3v12M7 10l5 5 5-5M4 21h16",items:"M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10",acc:"M5 3h13v18H5zM9 3v18M12 8h3",cost:"M3 6h18v12H3zM12 9v6M9 12h6",est:"M5 3h14v18H5zM8 7h8M8 12h2M14 12h2M8 16h2M14 16h2",tr:"M2 6h11v10H2zM13 10h5l4 3v3h-9M6 19h.01M18 19h.01",ret:"M9 7L4 12l5 5M4 12h11a5 5 0 010 10",log:"M4 6h16M4 12h16M4 18h10"};
-const TABS=[["home","الملخص"],["close","قفلة اليوم"],["items","فاتورة شراء"],["store","المخزون"],["jard","الجرد"],["err","أصناف فيها أخطاء"],["slow","البضاعة النايمة"],["sale","فاتورة بيع"],["sales","المبيعات"],["quotes","عروض الأسعار"],["best","الأكثر مبيعاً"],["acc","الكناش"],["lbl","ملصقات باركود"],["cost","مصروف"],["dlv","رصيد التوصيل"],["est","تسعير"],["tr","حاسبة النقل"],["ret","المرتجع"],["log","السجل"],["sup","فروق المورد"],["low","النواقص"],["rep","التقارير"],["cap","رأس المال"],["bal","الميزان"],["staff","العمال"]];
-const MENU=[["كل يوم",["home","sale","sales","cost","close"]],["البضاعة",["items","store","jard","low","slow","err","ret","lbl"]],["الزباين والموردين",["acc","quotes","dlv","sup"]],["الفلوس والتقارير",["cap","rep","bal","best","log"]],["أدوات",["est","tr","staff"]]];
+const ICONS={mkt:"M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0M16 4a4 4 0 010 7M18 14a7 7 0 014 7",slow:"M21 13A9 9 0 1111 3a7 7 0 0010 10z",dlv:"M2 6h11v10H2zM13 10h5l4 4v2h-9M6 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z",err:"M12 3l10 18H2zM12 10v5M12 18v.5",close:"M6 3h12v18H6zM9 8h6M9 12h6M9 16l2 2 4-4",lbl:"M4 5v14M7 5v14M11 5v14M14 5v14M17 5v14M20 5v14",staff:"M12 4a4 4 0 100 8 4 4 0 000-8zM4 20c0-4 4-6 8-6s8 2 8 6",jard:"M9 4h6v3H9zM9 5H6v15h12V5h-3M9 14l2 2 4-4",bal:"M12 3v18M5 21h14M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z",quotes:"M6 2h9l4 4v16H6zM15 2v4h4M9 11h7M9 15h7M9 19h4",sup:"M2 7h11v10H2zM13 10h5l4 3v4h-9M6 19h.01M18 19h.01M5 12h5M7.500 9.500v5",best:"M7 4h10v5a5 5 0 01-10 0zM7 6H4a3 3 0 003 4M17 6h3a3 3 0 01-3 4M12 14v4M8 21h8M9 18h6",sales:"M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",store:"M3 21V8l9-5 9 5v13M7 21v-8h10v8M7 17h10",low:"M12 3l10 18H2zM12 10v5M12 18h.01",rep:"M4 20V10M10 20V4M16 20v-7M22 20H2",cap:"M3 7h18v13H3zM3 7l3-3h12l3 3M16 13h2",home:"M3 11l9-8 9 8M5 10v11h14V10",sale:"M3 4h3l2 12h10l3-9H7M9 20h.01M17 20h.01",buy:"M12 3v12M7 10l5 5 5-5M4 21h16",items:"M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10",acc:"M5 3h13v18H5zM9 3v18M12 8h3",cost:"M3 6h18v12H3zM12 9v6M9 12h6",est:"M5 3h14v18H5zM8 7h8M8 12h2M14 12h2M8 16h2M14 16h2",tr:"M2 6h11v10H2zM13 10h5l4 3v3h-9M6 19h.01M18 19h.01",ret:"M9 7L4 12l5 5M4 12h11a5 5 0 010 10",log:"M4 6h16M4 12h16M4 18h10"};
+const TABS=[["home","الملخص"],["close","قفلة اليوم"],["items","فاتورة شراء"],["store","المخزون"],["jard","الجرد"],["err","أصناف فيها أخطاء"],["slow","البضاعة النايمة"],["sale","فاتورة بيع"],["sales","المبيعات"],["quotes","عروض الأسعار"],["best","الأكثر مبيعاً"],["acc","الكناش"],["lbl","ملصقات باركود"],["cost","مصروف"],["dlv","رصيد التوصيل"],["est","تسعير"],["tr","حاسبة النقل"],["ret","المرتجع"],["log","السجل"],["sup","فروق المورد"],["mkt","المسوقين"],["low","النواقص"],["rep","التقارير"],["cap","رأس المال"],["bal","الميزان"],["staff","العمال"]];
+const MENU=[["كل يوم",["home","sale","sales","cost","close"]],["البضاعة",["items","store","jard","low","slow","err","ret","lbl"]],["الزباين والموردين",["mkt","acc","quotes","dlv","sup"]],["الفلوس والتقارير",["cap","rep","bal","best","log"]],["أدوات",["est","tr","staff"]]];
 let retBuy=false,custOpen={},repFolder=false,repOpen="d",repFrom=null,repTo=null,repMonth=null,cashShow=false,capOpen=false,sheet=false,cart=[],cust={name:"",phone:"",note:""},receipt=null,repDay=null,editItem=null,cashView=false,edit=false,side="c",who=null,qmode=null,tab=(()=>{try{const t=sessionStorage.getItem("qasr-tab");return TABS.some(x=>x[0]===t)?t:"home"}catch(_){return "home"}})(),tx=[],ready=false,store=null,busy=false,months={};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1844,6 +1846,81 @@ function slowView(items){
   `<div class="vbig"><small>فلوس محبوسة (${L.length} صنف)</small><b>${money(L.reduce((a,x)=>a+x.value,0))}</b></div>`+L.map(x=>`<div class="row lg lg-cost"><div><b>${esc(x.i.name)}</b><small>${x.i.q} قطعة · بتكلفة ${money(x.value)} ج.م · سعر البيع ${money(x.i.price||0)}</small><small class="low">${x.last?"آخر بيعة "+esc(x.last):"ما اتباعش خالص"} · بقاله ${x.idle} يوم</small></div><button type="button" class="open" data-fix="${esc(x.i.id)}">غير السعر</button></div>`).join(""));
 }
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(b?.dataset.slow){slowDays=Number(b.dataset.slow);render()}});
+/* ── المسوقين: فولدر لكل مسوق بطلباته ── */
+const RULES="rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    match /users/{uid}/{document=**} {\n      allow read, write: if request.auth != null && request.auth.uid == uid;\n    }\n    match /shops/{shop} {\n      function me() { return request.auth != null; }\n      function owner() { return me() && request.auth.uid == shop; }\n      function ok() { return me() && get(/databases/$(database)/documents/shops/$(shop)/marketers/$(request.auth.uid)).data.ok == true; }\n      match /marketers/{m} {\n        allow read: if owner() || (me() && request.auth.uid == m);\n        allow create: if me() && request.auth.uid == m && request.resource.data.ok == false;\n        allow update, delete: if owner();\n      }\n      match /catalog/{d} {\n        allow read: if owner() || ok();\n        allow write: if owner();\n      }\n      match /orders/{o} {\n        allow read: if owner() || (me() && resource.data.by == request.auth.uid);\n        allow create: if ok() && request.resource.data.by == request.auth.uid && request.resource.data.status == 'new' && request.resource.data.paidM == false;\n        allow update, delete: if owner();\n      }\n    }\n  }\n}\n";
+const mkLink=()=>location.href.replace(/[^/]*([?#].*)?$/,"")+"marketer.html?shop="+window.mk.uid();
+const mkWait=p=>p.catch(e=>say(e?.code==="permission-denied"?"الصلاحيات لسه متظبطتش":"حصل خطأ، تأكد من النت"));
+const mkPublish=items=>window.mk?.publish(items.filter(i=>i.price>0&&!isDeliv(i)).map(i=>({id:i.id,name:i.name,price:i.price,in:i.q>0})));
+const mkSold=o=>tx.some(t=>!t.void&&t.k==="sale"&&t.ord===o.id);
+const mkTotal=o=>r2((o.items||[]).reduce((a,l)=>a+(Number(l.qty)||0)*(Number(l.sell)||0),0));
+let mkOpen={};
+function mkCard(o){
+  const st=o.status==="done"?["اتسلم ✓","good"]:o.status==="cancel"?["اتلغى","low"]:["لسه","low"];
+  return `<div class="mko"><div class="mkh"><b>${esc(o.cust)}</b><b class="${st[1]}">${st[0]}</b></div>
+  <small>${esc(o.phone)} · ${esc(o.address)}${o.when?" · التسليم: "+esc(o.when):""}</small>${/^https?:\/\//.test(o.map||"")?`<small><a href="${esc(o.map)}" target="_blank" rel="noopener">📍 المكان على الخريطة</a></small>`:""}
+  ${(o.items||[]).map(l=>`<div class="row"><div>${esc(l.name)}</div><span>${Number(l.qty)||0} × ${money(Number(l.sell)||0)}</span></div>`).join("")}
+  ${o.note?`<small>ملاحظة: ${esc(o.note)}</small>`:""}
+  <p><b>البضاعة ${money(mkTotal(o))}</b>${o.status==="done"?` · توصيل ${money(Number(o.fee)||0)} · عمولة ${money(Number(o.comm)||0)}${o.paidM?" (اتدفعت)":""}`:""}</p>
+  ${o.status==="new"?`<label>تمن التوصيل اللي هتحصله<input data-fee="${esc(o.id)}" inputmode="decimal" value="${Number(o.fee)||""}" placeholder="0"></label><div class="grid"><button type="button" data-mkdone="${esc(o.id)}">✓ اتسلم</button><button type="button" class="alt" data-mkcancel="${esc(o.id)}">إلغاء</button></div>`:""}</div>`;
+}
+function mktView(items){
+  const m=window.mk;if(!m)return "<p>لحظة…</p>";
+  m.start();mkPublish(items);
+  const head="<h2>المسوقين</h2>";
+  if(m.state==="rules")return head+`<p class="lossmsg">فاضل خطوة واحدة مرة واحدة بس: ظبط الصلاحيات.</p><ol><li>دوس «انسخ الصلاحيات».</li><li>دوس «افتح Firebase» وادخل بحساب Google بتاعك.</li><li>امسح كل اللي في المربع، والصق مكانه.</li><li>دوس <b>Publish</b>، وارجع هنا ودوس «جرب تاني».</li></ol>
+    <p><button type="button" class="save" id="mkrules">انسخ الصلاحيات</button></p><p><a class="wa" href="https://console.firebase.google.com/project/qasr-daftar/firestore/rules" target="_blank" rel="noopener">افتح Firebase</a></p><p><button type="button" class="alt" id="mkretry">جرب تاني</button></p>`;
+  if(m.state!=="ok")return head+(m.state==="err"?'<p class="low">مش عارف أوصل. تأكد من النت.</p><button type="button" class="alt" id="mkretry">جرب تاني</button>':"<p>لحظة…</p>");
+  const link=mkLink(),pend=m.marketers.filter(x=>!x.ok),oks=m.marketers.filter(x=>x.ok);
+  return head+`<div class="vbig"><small>طلبات لسه متسلمتش</small><b>${m.orders.filter(o=>o.status==="new").length}</b></div>
+  <p><a class="wa" href="https://wa.me/?text=${encodeURIComponent("برنامج المسوقين، افتح اللينك واعمل حساب:\n"+link)}" target="_blank" rel="noopener">ابعت اللينك لمسوق على واتساب</a></p><p><button type="button" class="alt" id="mklink">انسخ اللينك</button></p>
+  ${pend.map(x=>`<div class="mko"><b>${esc(x.name)}</b><small>${esc(x.phone)} · عايز ينضم</small><div class="grid"><button type="button" data-mkok="${esc(x.id)}">وافق</button><button type="button" class="alt" data-mkno="${esc(x.id)}">ارفض</button></div></div>`).join("")}
+  ${oks.map(x=>{const L=m.orders.filter(o=>o.by===x.id).sort((a,b)=>String(b.at).localeCompare(String(a.at))),nw=L.filter(o=>o.status==="new").length,due=mkDue(x.id);
+    return `<details class="mkf" data-mkf="${esc(x.id)}" ${mkOpen[x.id]?"open":""}><summary><b>📁 ${esc(x.name)}</b><small>${esc(x.phone)} · ${L.length} طلب · ${nw} لسه · ليه ${money(due)}</small></summary>
+    ${due>0?`<p><button type="button" class="save" data-mkpay="${esc(x.id)}">اتحاسبنا: دفعتله ${money(due)}</button></p>`:""}${L.map(mkCard).join("")||"<p>لسه مفيش طلبات.</p>"}
+    <p><button type="button" class="alt" data-mkno="${esc(x.id)}">شيل المسوق ده</button></p></details>`}).join("")||(pend.length?"":"<p>لسه مفيش مسوقين. ابعت اللينك لأول واحد.</p>")}`;
+}
+const mkUnpaid=id=>window.mk.orders.filter(o=>o.by===id&&o.status==="done"&&!o.paidM&&mkSold(o));
+const mkDue=id=>r2(mkUnpaid(id).reduce((a,o)=>a+(Number(o.comm)||0),0));
+async function mkDone(id){
+  const o=window.mk.orders.find(x=>x.id===id);if(!o||o.status!=="new")return;
+  if(!ready||busy||asking)return say("استنى لحظة وحاول تاني");
+  const fee=r2(Math.max(0,Number(digits(document.querySelector(`[data-fee="${id}"]`)?.value||"0"))||0));
+  const items=calc(tx).items,dl=items.find(isDeliv),need={},recs=[],inv=newId(),no=nextNo("sale");let comm=0;
+  for(const l of o.items||[]){const it=items.find(i=>i.id===l.id),qty=r2(Number(l.qty)||0),sell=r2(Number(l.sell)||0);
+    if(!it||!(qty>0)||!(sell>0))return say("الصنف «"+l.name+"» مش موجود أو بياناته غلط");
+    need[it.id]=(need[it.id]||0)+qty;if(need[it.id]>it.q)return say("«"+it.name+"» عندك منه "+it.q+" بس");
+    comm+=qty*Math.max(0,sell-it.price);
+    recs.push({k:"sale",item:it.id,qty,total:r2(qty*sell),inv,no,cust:o.cust,phone:o.phone,ord:id})}
+  if(fee){if(!dl||dl.q<fee)return say("رصيد التوصيل "+money(dl?dl.q:0)+" بس، اشحنه أو قلل تمن التوصيل");recs.push({k:"sale",item:dl.id,qty:fee,total:fee,inv,no,cust:o.cust,phone:o.phone,ord:id})}
+  comm=r2(comm);asking=true;
+  try{
+    const sold=mkSold(o);
+    if(!await ask("الطلب اتسلم لـ"+o.cust+" وقبضت "+money(mkTotal(o)+fee)+" ج.م كاش؟ عمولة المسوق "+money(comm)+"."))return;
+    if(!sold&&!await addMany(recs,"اتسجلت فاتورة البيع ✓"))return;
+    await mkWait(window.mk.setOrder(id,{status:"done",fee,comm}));render();say("اتسلم ✓ واتسجلت الفاتورة");
+  }finally{asking=false}
+}
+async function mkPay(by){
+  if(!ready||busy||asking)return say("استنى لحظة وحاول تاني");
+  const L=mkUnpaid(by),due=mkDue(by),x=window.mk.marketers.find(m=>m.id===by);if(!(due>0))return;
+  asking=true;
+  try{
+    if(!await ask("دفعت "+money(due)+" ج.م لـ"+x.name+"؟ هتتسجل مصروف «عمولة "+x.name+"»."))return;
+    if(!await addMany([{k:"cost",total:due,note:"عمولة "+x.name}],"اتسجلت العمولة ✓"))return;
+    await Promise.all(L.map(o=>mkWait(window.mk.setOrder(o.id,{paidM:true}))));render();say("اتحاسبتوا ✓");
+  }finally{asking=false}
+}
+document.addEventListener("toggle",e=>{if(e.target.dataset?.mkf)mkOpen[e.target.dataset.mkf]=e.target.open},true);
+document.addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset,copy=async(t)=>{try{await navigator.clipboard.writeText(t);say("اتنسخ ✓")}catch(_){say("النسخ مشتغلش")}};
+  if(b.id==="mkrules")copy(RULES);
+  if(b.id==="mklink")copy(mkLink());
+  if(b.id==="mkretry"){window.mk.retry();render()}
+  if(d.mkok){await mkWait(window.mk.setMarketer(d.mkok,{ok:true}));render()}
+  if(d.mkno&&await ask("تشيل المسوق ده؟ مش هيقدر يبعت طلبات.")){await mkWait(window.mk.delMarketer(d.mkno));render()}
+  if(d.mkdone)mkDone(d.mkdone);
+  if(d.mkcancel&&await ask("تلغي الطلب ده؟")){await mkWait(window.mk.setOrder(d.mkcancel,{status:"cancel"}));render()}
+  if(d.mkpay)mkPay(d.mkpay);
+});
 function balView(c){
   const b=balance(c),rows=l=>l.map(([k,v])=>`<div class="row"><div>${k}</div><b class="${v<0?"low":""}">${money(v)}</b></div>`).join("");
   return `<h2>الميزان</h2><div class="verdict ${b.ok?"ok":"no"}">${b.ok?"✓ الحسابات مظبوطة":"✕ فيه فرق "+money(b.gap)+" ج.م"}</div>
@@ -1934,6 +2011,7 @@ function render(){
   if(tab==="store")h=stockView(items);
   if(tab==="err")h=errView(items);
   if(tab==="slow")h=slowView(items);
+  if(tab==="mkt")h=mktView(items);
   if(tab==="dlv")h=dlvView(items);
   if(tab==="close")h=closeView(s);
   if(tab==="lbl")h=lblView(items);
@@ -2278,13 +2356,35 @@ panel.addEventListener("submit",e=>{
   F.setDoc(F.doc(fdb,"users",current,"meta","shop"),s).catch(()=>say("تنبيه: الحفظ فشل"));
   applyShop(s);panel.hidden=true;say("تم الحفظ ✓");
 });
+
+/* ── المسوقين: قراءة طلباتهم ونشر الأسعار لهم ── */
+let mkOn=false,mkPub="";
+window.mk={marketers:[],orders:[],state:"load",
+  uid:()=>current,
+  start(){
+    if(mkOn||!current)return;mkOn=true;
+    const fail=e=>{mk.state=e?.code==="permission-denied"?"rules":"err";mkOn=false;if(tab==="mkt")render()};
+    const got=(key)=>q=>{mk[key]=q.docs.map(d=>({id:d.id,...d.data()}));mk.state="ok";
+      if(tab==="mkt"&&!document.activeElement?.matches("input"))render()};
+    F.onSnapshot(F.collection(fdb,"shops",current,"marketers"),got("marketers"),fail);
+    F.onSnapshot(F.collection(fdb,"shops",current,"orders"),got("orders"),fail);
+  },
+  retry(){mk.state="load";mkOn=false;mkPub="";mk.start()},
+  setMarketer:(id,v)=>F.setDoc(F.doc(fdb,"shops",current,"marketers",id),v,{merge:true}),
+  delMarketer:id=>F.deleteDoc(F.doc(fdb,"shops",current,"marketers",id)),
+  setOrder:(id,v)=>F.setDoc(F.doc(fdb,"shops",current,"orders",id),v,{merge:true}),
+  publish(items){
+    const j=JSON.stringify(items);if(j===mkPub||!current)return;mkPub=j;
+    F.setDoc(F.doc(fdb,"shops",current,"catalog","list"),{shop:SHOP.name,items}).catch(()=>{mkPub=""});
+  }
+};
 </script>
 <div id="upd" hidden role="status" style="position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:40;max-width:420px;margin:auto;background:#14533c;color:#fff;border:2px solid #d4a72c;border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 20px #0006">
 <strong style="flex:1">فيه تحديث جديد</strong>
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="4a15897baf",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="32591a9af0",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);

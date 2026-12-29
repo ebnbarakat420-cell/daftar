@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>مسوقين قصر الهوانم 99</title>
+<meta name="theme-color" content="#14533c">
+<link rel="manifest" href="manifest-marketer.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.6 system-ui,sans-serif;background:#f7f6f1;color:#1c2b24;padding:14px 16px 90px}
+[hidden]{display:none!important}
+header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #a8852f;padding-bottom:8px}header h1{font-size:20px;color:#14533c;margin:0}
+h2{font-size:18px;color:#14533c}label{display:block;margin:10px 0;font-size:14px}
+input,textarea{width:100%;font:inherit;padding:11px;border:1px solid #d5cfbd;border-radius:10px;background:#fff;color:inherit;margin-top:3px}
+button,.btn{font:inherit;font-weight:700;border:0;border-radius:12px;padding:12px 14px;background:#14533c;color:#fff;cursor:pointer;text-decoration:none;display:inline-block;text-align:center}
+button.alt{background:#fff;color:#14533c;border:2px solid #a8852f}button.wide{width:100%;margin:6px 0}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.tabs button{background:#fff;color:#14533c;border:1px solid #d5cfbd}.tabs button[aria-pressed="true"]{background:#14533c;color:#fff}
+.card{background:#fff;border:1px solid #e1dcca;border-radius:14px;padding:12px;margin:8px 0}.card small{display:block;opacity:.75}
+.line{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sum{background:#14533c;color:#fff;border-radius:14px;padding:12px;margin:12px 0}.sum div{display:flex;justify-content:space-between}
+.x{background:none;color:#a33;padding:4px 8px}.bad{color:#a33}.good{color:#14533c}
+#msg{position:fixed;inset:auto 16px 16px;background:#fff;border:2px solid #a8852f;border-radius:12px;padding:10px;text-align:center}
+</style>
+</head>
+<body>
+<header><h1 id="title">برنامج المسوقين</h1><button type="button" class="alt" id="out" hidden>خروج</button></header>
+<main id="view"><p>بيتم التحميل…</p></main>
+<div id="msg" role="status" hidden></div>
+<script type="module">
+const CFG={apiKey:"AIzaSyBzrBZpSWfQWu90ah-z9JkDW-aXhEbw3IA",authDomain:"qasr-daftar.firebaseapp.com",projectId:"qasr-daftar",storageBucket:"qasr-daftar.firebasestorage.app",messagingSenderId:"228005013224",appId:"1:228005013224:web:ca5f213b1eba1ab3678b5d"};
+const SDK="https://www.gstatic.com/firebasejs/13.5.0/firebase-";
+const $=id=>document.getElementById(id),view=$("view");
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const digits=v=>String(v).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/٫/g,".");
+const num=v=>Number(digits(v))||0,r2=n=>Math.round(n*100)/100,money=n=>r2(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const norm=v=>digits(String(v)).replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").toLowerCase();
+let timer;const say=t=>{const m=$("msg");m.textContent=t;m.hidden=!t;clearTimeout(timer);timer=setTimeout(()=>m.hidden=true,4000)};
+const ls=f=>{try{return f(localStorage)}catch(_){return null}};
+const shop=new URLSearchParams(location.search).get("shop")||ls(s=>s.getItem("qasr-mk-shop"));
+if(shop)ls(s=>s.setItem("qasr-mk-shop",shop));
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+
+let A,F,auth,db,me=null,mine=null,catalog=[],orders=[],shopName="",tab="new",mode="up",stops=[],started=false,sending=false;
+const form={cust:"",phone:"",address:"",map:"",when:"",fee:"",note:""};let cart=[],find="";
+async function boot(){
+  if(!shop){view.innerHTML="<p>افتح البرنامج من اللينك اللي المحل بعتهولك.</p>";return}
+  try{const [app,a,f]=await Promise.all([import(SDK+"app.js"),import(SDK+"auth.js"),import(SDK+"firestore.js")]);A=a;F=f;
+    /* اسم مختلف عشان دخول المسوق ميخرجش صاحب المحل من برنامجه */
+    const fapp=app.initializeApp(CFG,"marketer");auth=A.getAuth(fapp);auth.languageCode="ar";db=F.initializeFirestore(fapp,{ignoreUndefinedProperties:true});
+  }catch(_){view.innerHTML='<p>محتاج نت. وصّل وافتح تاني.</p>';return}
+  A.onAuthStateChanged(auth,u=>{me=u;stops.forEach(s=>s&&s());stops=[];mine=null;started=false;$("out").hidden=!u;if(u)watch();else gate()});
+}
+const denied=()=>{view.innerHTML='<p>مش قادر أوصل للمحل. قول لصاحب المحل يتأكد إن المسوقين متفعلين.</p><button type="button" class="wide" data-re="1">جرب تاني</button>'};
+function watch(){
+  stops.push(F.onSnapshot(F.doc(db,"shops",shop,"marketers",me.uid),d=>{
+    mine=d.exists()?d.data():false;
+    if(mine&&mine.ok&&!started){started=true;
+      stops.push(F.onSnapshot(F.doc(db,"shops",shop,"catalog","list"),c=>{const x=c.exists()?c.data():{};catalog=x.items||[];shopName=x.shop||"";if(shopName)$("title").textContent=shopName;draw(true)},denied));
+      stops.push(F.onSnapshot(F.query(F.collection(db,"shops",shop,"orders"),F.where("by","==",me.uid)),q=>{orders=q.docs.map(o=>({id:o.id,...o.data()}));draw(true)},denied));
+    }
+    draw();
+  },denied));
+}
+function gate(){
+  const up=mode==="up";
+  view.innerHTML=`<div class="tabs"><button type="button" data-mode="up" aria-pressed="${up}">حساب جديد</button><button type="button" data-mode="in" aria-pressed="${!up}">دخول</button></div>
+  <label>الإيميل<input id="mail" type="email" autocomplete="username" dir="ltr"></label><label>الرقم السري (6 على الأقل)<input id="pass" type="password" autocomplete="${up?"new-password":"current-password"}" dir="ltr"></label>
+  <button type="button" class="wide" id="go">${up?"إنشاء الحساب":"دخول"}</button>`;
+}
+function draw(fromData){
+  if(!me||mine===null)return;
+  if(fromData&&document.activeElement?.matches("input,textarea"))return;
+  if(mine===false){view.innerHTML=`<h2>بياناتك</h2><label>اسمك<input id="myname"></label><label>رقم موبايلك<input id="myphone" inputmode="tel"></label><button type="button" class="wide" id="join">ابعت طلب الانضمام</button>`;return}
+  if(!mine.ok){view.innerHTML=`<h2>أهلاً ${esc(mine.name)}</h2><p>طلبك اتبعت. استنى صاحب المحل يوافق، والشاشة هتفتح لوحدها.</p>`;return}
+  const tabs=`<div class="tabs"><button type="button" data-tab="new" aria-pressed="${tab==="new"}">طلب جديد</button><button type="button" data-tab="list" aria-pressed="${tab==="list"}">طلباتي (${orders.length})</button></div>`;
+  view.innerHTML=tabs+(tab==="new"?newView():listView());
+  if(tab==="new"){results();totals()}
+}
+const field=(k,l,extra="")=>`<label>${l}<input data-f="${k}" value="${esc(form[k])}" ${extra}></label>`;
+function newView(){
+  return `<h2>الأصناف</h2><input id="find" placeholder="دور باسم الصنف" value="${esc(find)}"><div id="res"></div><div id="cart">${cartView()}</div>
+  <h2>الزبون</h2>${field("cust","اسم الزبون")}${field("phone","رقم موبايله",'inputmode="tel"')}${field("address","العنوان")}${field("map","لينك المكان من خرائط جوجل (لو معاك)",'dir="ltr"')}${field("when","ميعاد التسليم")}
+  <div class="two">${field("fee","تمن التوصيل",'inputmode="decimal"')}${field("note","ملاحظة")}</div>
+  <div class="sum" id="sum"></div><button type="button" class="wide" id="send">ابعت الطلب</button>`;
+}
+const cartView=()=>cart.map((l,i)=>`<div class="card"><div class="line"><b>${esc(l.name)}</b><button type="button" class="x" data-del="${i}" aria-label="شيل">✕</button></div><small>سعر المحل ${money(l.base)}</small>
+  <div class="two"><label>الكمية<input data-c="${i}:qty" inputmode="numeric" value="${esc(l.qty)}"></label><label>هتبيعها للزبون بـ<input data-c="${i}:sell" inputmode="decimal" value="${esc(l.sell)}"></label></div></div>`).join("");
+function results(){
+  const q=norm(find.trim()),L=q?catalog.filter(i=>norm(i.name).includes(q)):catalog;
+  $("res").innerHTML=L.slice(0,q?30:8).map(i=>`<div class="card line"><div><b>${esc(i.name)}</b><small>${money(i.price)} ج.م${i.in?"":" · خلصان"}</small></div><button type="button" data-add="${esc(i.id)}" ${i.in?"":"disabled style='opacity:.4'"}>ضيف</button></div>`).join("")+(!catalog.length?"<p>المحل لسه منزلش أصناف.</p>":!L.length?"<p>مفيش صنف بالاسم ده.</p>":L.length>(q?30:8)?"<p><small>اكتب اسم الصنف عشان تلاقي الباقي.</small></p>":"");
+}
+function totals(){
+  const goods=cart.reduce((a,l)=>a+num(l.qty)*num(l.sell),0),win=cart.reduce((a,l)=>a+num(l.qty)*(num(l.sell)-l.base),0),fee=num(form.fee);
+  $("sum").innerHTML=`<div><span>البضاعة</span><b>${money(goods)}</b></div><div><span>التوصيل</span><b>${money(fee)}</b></div><div><span>الزبون هيدفع</span><b>${money(goods+fee)}</b></div><div><span>ربحك</span><b>${money(win)}</b></div>`;
+}
+function listView(){
+  const win=o=>(o.items||[]).reduce((a,l)=>a+l.qty*(l.sell-l.base),0);
+  const due=orders.filter(o=>o.status==="done"&&!o.paidM).reduce((a,o)=>a+(Number(o.comm)||0),0);
+  return `<div class="sum"><div><span>ليك عند المحل</span><b>${money(due)} ج.م</b></div></div>`+([...orders].sort((a,b)=>String(b.at).localeCompare(String(a.at))).map(o=>{
+    const st=o.status==="done"?["اتسلم ✓","good"]:o.status==="cancel"?["اتلغى","bad"]:["لسه","bad"];
+    return `<div class="card"><div class="line"><b>${esc(o.cust)}</b><b class="${st[1]}">${st[0]}</b></div><small>${esc(o.address)}${o.when?" · "+esc(o.when):""}</small><small>${(o.items||[]).map(l=>esc(l.name)+" × "+l.qty).join("، ")}</small>
+    <small>${o.status==="done"?"ربحك "+money(Number(o.comm)||0)+(o.paidM?" · اتدفعلك ✓":" · لسه متدفعش"):o.status==="new"?"ربحك المتوقع "+money(win(o)):""}</small></div>`}).join("")||"<p>لسه مبعتش طلبات.</p>");
+}
+async function send(btn){
+  if(sending)return;
+  if(!cart.length)return say("ضيف صنف الأول");
+  for(const l of cart){if(!(num(l.qty)>0))return say("اكتب كمية «"+l.name+"»");if(num(l.sell)<l.base)return say("سعر «"+l.name+"» أقل من سعر المحل")}
+  if(!form.cust.trim()||!form.phone.trim()||!form.address.trim())return say("اكتب اسم الزبون ورقمه وعنوانه");
+  const o={by:me.uid,status:"new",paidM:false,at:new Date().toISOString(),cust:form.cust.trim(),phone:digits(form.phone.trim()),address:form.address.trim(),map:form.map.trim(),when:form.when.trim(),note:form.note.trim(),fee:r2(num(form.fee)),
+    items:cart.map(l=>({id:l.id,name:l.name,base:l.base,qty:num(l.qty),sell:num(l.sell)}))};
+  sending=true;btn.disabled=true;say("بيتبعت…");
+  try{
+    const ref=F.doc(db,"shops",shop,"orders",Date.now().toString(36)+Math.random().toString(36).slice(2,8));
+    const ok=await Promise.race([F.setDoc(ref,o).then(()=>true),new Promise(r=>setTimeout(()=>r(false),12000))]);
+    if(!ok)return say("النت ضعيف. استنى وبص في «طلباتي» قبل ما تبعت تاني");
+    cart=[];for(const k in form)form[k]="";find="";tab="list";draw();say("الطلب اتبعت ✓");
+  }catch(_){say("الطلب متبعتش. تأكد من النت")}finally{sending=false;btn.disabled=false}
+}
+document.addEventListener("input",e=>{const t=e.target;
+  if(t.id==="find"){find=t.value;results()}
+  if(t.dataset.f){form[t.dataset.f]=t.value;totals()}
+  if(t.dataset.c){const [i,k]=t.dataset.c.split(":");cart[i][k]=t.value;totals()}});
+document.addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+  if(d.re)location.reload();
+  if(d.mode){mode=d.mode;gate()}
+  if(d.tab){tab=d.tab;draw()}
+  if(d.add){const it=catalog.find(i=>i.id===d.add);if(!it)return;const l=cart.find(x=>x.id===it.id);if(l)l.qty=String(num(l.qty)+1);else cart.push({id:it.id,name:it.name,base:it.price,qty:"1",sell:String(it.price)});$("cart").innerHTML=cartView();totals();say("اتضاف ✓")}
+  if(d.del!==undefined){cart.splice(Number(d.del),1);$("cart").innerHTML=cartView();totals()}
+  if(b.id==="send")send(b);
+  if(b.id==="out"){await A.signOut(auth);location.reload()}
+  if(b.id==="go"){const m=$("mail").value.trim(),p=$("pass").value;if(!m||p.length<6)return say("اكتب الإيميل ورقم سري 6 على الأقل");b.disabled=true;
+    try{await (mode==="up"?A.createUserWithEmailAndPassword(auth,m,p):A.signInWithEmailAndPassword(auth,m,p))}
+    catch(x){b.disabled=false;say(x?.code==="auth/email-already-in-use"?"الإيميل ده عنده حساب، دوس «دخول»":x?.code==="auth/invalid-email"?"الإيميل مكتوب غلط":"الإيميل أو الرقم السري غلط")}}
+  if(b.id==="join"){const name=$("myname").value.trim(),phone=digits($("myphone").value.trim());if(!name||!phone)return say("اكتب اسمك ورقمك");b.disabled=true;
+    try{await F.setDoc(F.doc(db,"shops",shop,"marketers",me.uid),{name,phone,ok:false})}catch(_){b.disabled=false;say("متبعتش. قول لصاحب المحل يفعّل المسوقين")}}
+});
+boot();
+</script>
+</body>
+</html>
