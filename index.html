@@ -1181,9 +1181,9 @@ function lastInvoice(){
   if(receipt.quote)return quoteDoc();
   const intl=waNumber(receipt.phone);invCanvas=drawInvoice(receipt);
   return `<h2 id="invcard">فاتورة رقم ${receipt.no}</h2><img id="invimg" alt="فاتورة رقم ${receipt.no}" src="${invCanvas.toDataURL("image/png")}" style="width:100%;border:1px solid var(--line);border-radius:6px">
-    <p><button type="button" id="saveimg">حفظ الفاتورة صورة</button></p>
-    ${intl.length>=10?`<p><a class="wa" href="https://wa.me/${esc(intl)}" target="_blank" rel="noopener">فتح واتساب العميل</a></p>`:""}
-    <p><small>احفظ الصورة، وافتح المحادثة وابعتها. لو الحفظ مشتغلش، دوس على الفاتورة تملا الشاشة وصورها سكرين شوت.</small></p>
+    <p><button type="button" id="saveimg">📤 ابعت الفاتورة صورة</button></p>
+    <p><a class="wa" href="https://wa.me/${intl.length>=10?esc(intl):""}?text=${encodeURIComponent(receipt.text)}" target="_blank" rel="noopener">${intl.length>=10?"ابعتها مكتوبة لواتساب العميل":"ابعتها مكتوبة على واتساب"}</a></p>
+    <p><small>الصورة: دوس الزرار، اختار واتساب، وبعدين اسم العميل. المكتوبة: بتفتح على رقم العميل لو كتبته في الفاتورة. لو الصورة مشتغلتش، دوس على الفاتورة تملا الشاشة وصورها.</small></p>
     <textarea id="invdump" rows="6" hidden readonly></textarea>
     <p><button type="button" class="alt" data-copy="1">نسخ كنص</button></p>
     <p><button type="button" class="alt" data-editinv="${esc(receipt.inv)}" data-kind="sale">تعديل الفاتورة</button></p>
@@ -2167,7 +2167,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="8b94473980",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="80221c232f",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
