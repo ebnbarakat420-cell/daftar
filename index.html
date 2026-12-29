@@ -1742,6 +1742,33 @@ document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)r
 document.addEventListener("input",e=>{if(e.target.id==="finderr"){const q=norm(e.target.value);document.querySelectorAll("[data-x]").forEach(el=>el.style.display=el.dataset.x.includes(q)?"":"none")}});
 
 /* ── السحب من الشمال لليمين يفتح القايمة، والعكس يقفلها ── */
+/* ── زرار الرجوع في الموبايل يرجع خطوة جوه البرنامج ── */
+let navStack=null,navSkip=false,navY=0;
+const navSnap=()=>({tab,who,receipt,sdoc,sheet,drawer:!$("drawer").hidden});
+const navKey=v=>[v.tab,v.who||"",v.receipt?v.receipt.inv||v.receipt.id||1:"",v.sdoc?1:"",v.sheet?1:"",v.drawer?1:""].join("|");
+function navSync(){
+  if(navSkip||document.getElementById("ask"))return;
+  if(!navStack){navStack=[{tab:"home",who:null,receipt:null,sdoc:null,sheet:false,drawer:false}];history.replaceState({i:0},"")}
+  const v=navSnap(),n=navStack.length-1,top=navStack[n],k=navKey(v);
+  if(k===navKey(top))return;
+  if(n&&k===navKey(navStack[n-1])){navStack.pop();navSkip=true;history.back();return} /* قفلها بإيده */
+  if(top.drawer&&!v.drawer){navStack[n]=v;history.replaceState({i:n},"");return}
+  top.y=navY;navStack.push(v);history.pushState({i:n+1},"");
+}
+window.addEventListener("popstate",e=>{
+  if(navSkip){navSkip=false;return}
+  if(!navStack)return;
+  const stay=()=>history.pushState({i:navStack.length-1},""),dlg=document.getElementById("ask"),zoom=document.getElementById("zoom");
+  if(zoom){zoom.remove();return stay()}
+  if(dlg){(dlg.querySelector('[data-a="0"]')||dlg.querySelector('[data-a=""]'))?.click();return stay()}
+  const i=Math.min(e.state?.i??0,navStack.length-1),v=navStack[i];navStack.length=i+1;
+  tab=v.tab;who=v.who;receipt=v.receipt;sdoc=v.sdoc;sheet=v.sheet;editItem=null;say("");document.body.style.overflow="";
+  showMenu(v.drawer);render();preview();scrollTo(0,v.y||0);
+});
+document.addEventListener("click",()=>{setTimeout(navSync,30)});
+document.addEventListener("click",()=>{navY=scrollY},true);
+document.addEventListener("touchend",()=>setTimeout(navSync,30),{passive:true});
+setInterval(navSync,600);
 let swipe=null;
 document.addEventListener("touchstart",e=>{const t=e.touches[0];swipe=e.touches.length===1&&!e.target.closest("input,textarea,select,table,#ask,.vbar,[data-noswipe]")&&$("auth")?.hidden!==false?{x:t.clientX,y:t.clientY,at:Date.now()}:null},{passive:true});
 document.addEventListener("touchend",e=>{
@@ -2237,7 +2264,7 @@ panel.addEventListener("submit",e=>{
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="98b24e0ed1",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="e742471d72",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
