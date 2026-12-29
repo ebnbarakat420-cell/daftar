@@ -27,6 +27,8 @@ button.alt{background:#fff;color:#14533c;border:2px solid #a8852f}button.wide{wi
 <body>
 <header><h1 id="title">برنامج المسوقين</h1><button type="button" class="alt" id="out" hidden>خروج</button></header>
 <main id="view"><p>بيتم التحميل…</p></main>
+<button type="button" class="alt wide" id="inst">📲 تثبيت البرنامج على الموبايل</button>
+<p id="insthelp" hidden></p>
 <div id="msg" role="status" hidden></div>
 <script type="module">
 const CFG={apiKey:"AIzaSyBzrBZpSWfQWu90ah-z9JkDW-aXhEbw3IA",authDomain:"qasr-daftar.firebaseapp.com",projectId:"qasr-daftar",storageBucket:"qasr-daftar.firebasestorage.app",messagingSenderId:"228005013224",appId:"1:228005013224:web:ca5f213b1eba1ab3678b5d"};
@@ -48,8 +50,18 @@ const PHONE_AT="@phone.qasr-daftar.firebaseapp.com";
 const phoneNum=v=>{let n=digits(v).replace(/[\s()+-]/g,"");if(!/^\d{8,15}$/.test(n))return "";n=n.replace(/^00/,"");if(/^201\d{9}$/.test(n))n="0"+n.slice(2);else if(/^9665\d{8}$/.test(n))n="0"+n.slice(3);return n};
 const loginId=v=>{v=String(v).trim();if(v.includes("@"))return v;const n=phoneNum(v);return n?"m"+n+PHONE_AT:""};
 const shownPhone=m=>String(m||"").endsWith(PHONE_AT)?m.slice(1,-PHONE_AT.length):"";
+let installEvt=null;
+const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+$("inst").hidden=standalone;
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e});
+addEventListener("appinstalled",()=>{$("inst").hidden=true;$("insthelp").hidden=true;say("اتثبت ✓")});
+async function install(){
+  if(installEvt){installEvt.prompt();await installEvt.userChoice.catch(()=>{});installEvt=null;return}
+  const h=$("insthelp");h.hidden=false;
+  h.textContent=/iphone|ipad|ipod/i.test(navigator.userAgent)?"على الآيفون: افتح اللينك في Safari، دوس زرار المشاركة، واختار «إضافة إلى الشاشة الرئيسية».":"افتح اللينك في Chrome (مش من جوه واتساب)، ودوس ⋮ فوق، واختار «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق».";
+}
 async function boot(){
-  if(!shop){view.innerHTML="<p>افتح البرنامج من اللينك اللي المحل بعتهولك.</p>";return}
+  if(!shop){view.innerHTML='<p>الصق هنا اللينك اللي المحل بعتهولك:</p><label>اللينك<input id="paste" dir="ltr" autocapitalize="none"></label><button type="button" class="wide" id="usepaste">افتح</button>';return}
   try{const [app,a,f]=await Promise.all([import(SDK+"app.js"),import(SDK+"auth.js"),import(SDK+"firestore.js")]);A=a;F=f;
     /* اسم مختلف عشان دخول المسوق ميخرجش صاحب المحل من برنامجه */
     const fapp=app.initializeApp(CFG,"marketer");auth=A.getAuth(fapp);auth.languageCode="ar";db=F.initializeFirestore(fapp,{ignoreUndefinedProperties:true});
@@ -127,6 +139,8 @@ document.addEventListener("input",e=>{const t=e.target;
   if(t.dataset.f){form[t.dataset.f]=t.value;totals()}
   if(t.dataset.c){const [i,k]=t.dataset.c.split(":");cart[i][k]=t.value;totals()}});
 document.addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+  if(b.id==="inst")return install();
+  if(b.id==="usepaste"){const m=/[?&]shop=([\w@.-]+)/.exec($("paste").value);if(!m)return say("اللينك مش كامل");location.search="?shop="+m[1];return}
   if(d.re)location.reload();
   if(d.mode){mode=d.mode;gate()}
   if(d.tab){tab=d.tab;draw()}
