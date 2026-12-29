@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>مسوقين قصر الهوانم 99</title>
 <meta name="theme-color" content="#14533c">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="قصر الهوانم">
+<meta property="og:title" content="تثبيت تطبيق قصر الهوانم">
+<meta property="og:description" content="قصر الهوانم">
+<meta property="og:image" content="https://ebnbarakat420-cell.github.io/daftar/icon-512.png">
 <link rel="manifest" href="manifest-marketer.webmanifest">
 <link rel="icon" href="icon-192.png">
 <style>
@@ -38,6 +43,7 @@ button.alt{background:#fff;color:#14533c;border:2px solid #a8852f}button.wide{wi
 <div id="back" hidden></div>
 <nav id="drawer" hidden aria-label="القايمة"><h2 id="dname">القايمة</h2>
 <button type="button" id="m-me">👤 بيانات المسوق</button>
+<button type="button" id="m-acc">⚙️ تغيير الرقم أو الرقم السري</button>
 <button type="button" id="m-inst">📲 تثبيت البرنامج</button>
 <p id="dhelp" hidden></p>
 <button type="button" id="out">🚪 تسجيل الخروج</button></nav>
@@ -78,22 +84,55 @@ async function install(help){
 function menu(open){
   $("back").hidden=$("drawer").hidden=!open;
   if(!open){$("dhelp").hidden=true;return}
-  $("dname").textContent=(mine&&mine.name)||"القايمة";$("m-me").hidden=!(me&&mine);$("out").hidden=!me;
+  $("dname").textContent=(mine&&mine.name)||"القايمة";$("m-me").hidden=!(me&&mine);$("m-acc").hidden=!me;$("out").hidden=!me;
 }
+const sub=()=>tab==="me"||tab==="acc";
 const push=()=>{if(!history.state?.mk)history.pushState({mk:1},"")};
 const unpush=()=>{if(history.state?.mk)history.back()};
-addEventListener("popstate",()=>{if(!$("drawer").hidden){menu(false);if(tab==="me")push();return}if(tab==="me"){tab="new";draw()}});
+addEventListener("popstate",()=>{if(!$("drawer").hidden){menu(false);if(sub())push();return}if(sub()){tab="new";draw()}});
 let sx=null,sy=0;
 addEventListener("touchstart",e=>{sx=e.touches.length===1?e.touches[0].clientX:null;sy=e.touches[0].clientY},{passive:true});
 addEventListener("touchend",e=>{if(sx===null)return;const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;sx=null;
   if(Math.abs(dx)<70||Math.abs(dy)>50||e.target.closest?.("input,textarea"))return;
-  if(dx>0&&$("drawer").hidden){push();menu(true)}else if(dx<0&&!$("drawer").hidden){menu(false);if(tab!=="me")unpush()}},{passive:true});
+  if(dx>0&&$("drawer").hidden){push();menu(true)}else if(dx<0&&!$("drawer").hidden){menu(false);if(!sub())unpush()}},{passive:true});
 function meView(){
   const done=orders.filter(o=>o.status==="done"),sum=L=>L.reduce((a,o)=>a+(Number(o.comm)||0),0);
   const row=(k,v)=>`<div class="row"><span>${k}</span><b>${v}</b></div>`,mail=shownPhone(me.email)?"":me.email;
   return `<h2>بيانات المسوق</h2><div class="card">${row("الاسم",esc(mine.name))}${row("الموبايل",`<span dir="ltr">${esc(mine.phone)}</span>`)}${mail?row("الإيميل",`<span dir="ltr">${esc(mail)}</span>`):""}${row("المحل",esc(shopName||"—"))}${row("الحالة",mine.ok?"مقبول ✓":"مستني الموافقة")}</div>
   ${mine.ok?`<div class="card">${row("كل الطلبات",orders.length)}${row("اتسلمت",done.length)}${row("لسه",orders.filter(o=>o.status==="new").length)}${row("ربحك اللي ليك",money(sum(done.filter(o=>!o.paidM)))+" ج.م")}${row("ربحك اللي قبضته",money(sum(done.filter(o=>o.paidM)))+" ج.م")}</div>`:""}
   <button type="button" class="wide" data-tab="new">رجوع</button>`;
+}
+const myLogin=()=>shownPhone(me.email)||me.email;
+function accView(){
+  const pw=(id,l,a)=>`<label>${l}<input id="${id}" type="password" dir="ltr" autocomplete="${a}"></label>`;
+  return `<h2>رقم الدخول أو الإيميل</h2><p><small>بتدخل دلوقتي بـ <b dir="ltr">${esc(myLogin())}</b></small></p>
+  <div class="card"><label>الرقم أو الإيميل الجديد<input id="newid" type="text" dir="ltr" autocapitalize="none" spellcheck="false"></label>${pw("cur1","الرقم السري الحالي","current-password")}<button type="button" class="wide" id="saveid">غيّر</button></div>
+  <h2>الرقم السري</h2><div class="card">${pw("cur2","الرقم السري الحالي","current-password")}${pw("new1","الرقم السري الجديد (6 على الأقل)","new-password")}${pw("new2","اكتبه تاني","new-password")}<button type="button" class="wide" id="savepw">غيّر الرقم السري</button></div>
+  <button type="button" class="alt wide" data-tab="new">رجوع</button>`;
+}
+const why=x=>x?.code==="auth/wrong-password"||x?.code==="auth/invalid-credential"?"الرقم السري الحالي غلط":x?.code==="auth/email-already-in-use"?"الرقم أو الإيميل ده عليه حساب تاني":x?.code==="auth/invalid-email"?"الإيميل مكتوب غلط":x?.code==="auth/too-many-requests"?"حاولت كتير، استنى شوية":x?.code==="auth/network-request-failed"?"مفيش نت":"متغيرش. اخرج وادخل تاني وجرب";
+const confirmMe=p=>A.reauthenticateWithCredential(me,A.EmailAuthProvider.credential(me.email,p));
+async function saveId(btn){
+  const typed=$("newid").value.trim(),pass=$("cur1").value,m=loginId(typed);
+  if(!m)return say("اكتب رقم موبايل أو إيميل صح");if(!pass)return say("اكتب الرقم السري الحالي");if(m.toLowerCase()===me.email.toLowerCase())return say("ده هو اللي بتدخل بيه دلوقتي");
+  btn.disabled=true;
+  try{await confirmMe(pass);
+    try{await A.updateEmail(me,m)}
+    catch(x){
+      if(x?.code!=="auth/operation-not-allowed")throw x;
+      if(!shownPhone(m)){await A.verifyBeforeUpdateEmail(me,m);$("cur1").value="";return say("بعتنالك رسالة على الإيميل. دوس اللينك اللي فيها، وبعدها ادخل بالإيميل الجديد")}
+      return say("تغيير الرقم لسه مش متفعل. قول لصاحب المحل");
+    }
+    const phone=shownPhone(m);let msg="اتغير ✓ من دلوقتي ادخل بـ "+(phone||m);
+    if(phone&&mine){try{await F.updateDoc(F.doc(db,"shops",shop,"marketers",me.uid),{phone})}catch(_){msg="الدخول اتغير ✓ بس رقمك عند المحل لسه القديم. قول لصاحب المحل"}}
+    draw();say(msg);
+  }catch(x){say(why(x))}finally{btn.disabled=false}
+}
+async function savePw(btn){
+  const pass=$("cur2").value,a=$("new1").value,b=$("new2").value;
+  if(!pass)return say("اكتب الرقم السري الحالي");if(a.length<6)return say("الجديد لازم 6 على الأقل");if(a!==b)return say("الرقمين الجداد مش زي بعض");
+  btn.disabled=true;
+  try{await confirmMe(pass);await A.updatePassword(me,a);draw();say("الرقم السري اتغير ✓")}catch(x){say(why(x))}finally{btn.disabled=false}
 }
 async function boot(){
   if(!shop){view.innerHTML='<p>الصق هنا اللينك اللي المحل بعتهولك:</p><label>اللينك<input id="paste" dir="ltr" autocapitalize="none"></label><button type="button" class="wide" id="usepaste">افتح</button>';return}
@@ -122,6 +161,7 @@ function gate(){
 }
 function draw(fromData){
   if(!me||mine===null)return;
+  if(tab==="acc"){if(!fromData)view.innerHTML=accView();return}
   if(fromData&&document.activeElement?.matches("input,textarea"))return;
   if(mine===false){view.innerHTML=`<h2>بياناتك</h2><label>اسمك<input id="myname"></label><label>رقم موبايلك<input id="myphone" inputmode="tel" value="${esc(shownPhone(me.email))}"></label><button type="button" class="wide" id="join">ابعت طلب الانضمام</button>`;return}
   if(tab==="me"){view.innerHTML=meView();return}
@@ -174,12 +214,15 @@ document.addEventListener("input",e=>{const t=e.target;
   if(t.id==="find"){find=t.value;results()}
   if(t.dataset.f){form[t.dataset.f]=t.value;totals()}
   if(t.dataset.c){const [i,k]=t.dataset.c.split(":");cart[i][k]=t.value;totals()}});
-$("back").addEventListener("click",()=>{menu(false);if(tab!=="me")unpush()});
+$("back").addEventListener("click",()=>{menu(false);if(!sub())unpush()});
 document.addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
   if(b.id==="inst")return install("insthelp");
   if(b.id==="m-inst")return install("dhelp");
   if(b.id==="burger"){push();return menu(true)}
   if(b.id==="m-me"){menu(false);tab="me";draw();scrollTo(0,0);return}
+  if(b.id==="m-acc"){menu(false);tab="acc";draw();scrollTo(0,0);return}
+  if(b.id==="saveid")return saveId(b);
+  if(b.id==="savepw")return savePw(b);
   if(b.id==="usepaste"){const m=/[?&]shop=([\w@.-]+)/.exec($("paste").value);if(!m)return say("اللينك مش كامل");location.search="?shop="+m[1];return}
   if(d.re)location.reload();
   if(d.mode){mode=d.mode;gate()}
