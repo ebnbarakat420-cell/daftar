@@ -66,10 +66,11 @@ let installEvt=null;
 const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
 /* زرار التثبيت تحت الشاشة قبل ما يتقبل بس، وبعدها من القايمة */
 const instBtn=()=>{$("inst").hidden=standalone||!!(mine&&mine.ok);if($("inst").hidden)$("insthelp").hidden=true};
-instBtn();$("m-inst").hidden=standalone;
-addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e});
-addEventListener("appinstalled",()=>{$("inst").hidden=$("m-inst").hidden=true;$("insthelp").hidden=$("dhelp").hidden=true;say("اتثبت ✓")});
+instBtn();
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e;ls(x=>x.removeItem("qasr-mk-inst"))});
+addEventListener("appinstalled",()=>{ls(x=>x.setItem("qasr-mk-inst","1"));installEvt=null;$("inst").hidden=true;$("insthelp").hidden=true;$("dhelp").hidden=false;$("dhelp").textContent="تم التثبيت ✓";say("تم التثبيت ✓")});
 async function install(help){
+  if(!installEvt&&(standalone||ls(x=>x.getItem("qasr-mk-inst")))){const h=$(help);h.hidden=false;h.textContent="البرنامج مثبت بالفعل ✓";say(h.textContent);return}
   if(installEvt){installEvt.prompt();await installEvt.userChoice.catch(()=>{});installEvt=null;return}
   const h=$(help);h.hidden=false;
   h.textContent=/iphone|ipad|ipod/i.test(navigator.userAgent)?"على الآيفون: افتح اللينك في Safari، دوس زرار المشاركة، واختار «إضافة إلى الشاشة الرئيسية».":"افتح اللينك في Chrome (مش من جوه واتساب)، ودوس ⋮ فوق، واختار «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق».";
