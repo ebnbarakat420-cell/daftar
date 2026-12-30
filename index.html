@@ -114,7 +114,7 @@ button.qbtn{margin-top:8px}
 .lg .tag{display:inline-block;background:var(--tc,var(--brand));color:#fff;border-radius:6px;padding:0 10px;font-size:.8rem;margin-inline-end:8px}
 .lg .eff{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:2px}.row.lg{flex-wrap:wrap;justify-content:flex-start}.row.lg>div{flex:1 0 100%}
 .lg-sale{--tc:#14633f}.lg-buy{--tc:#1d5c99}.lg-sret,.lg-bret{--tc:#b35c00}.lg-cost{--tc:#a32d2d}.lg-capital,.lg-kcash{--tc:#8a6a1f}.lg-adj,.lg-cnt,.lg-recost{--tc:#6b3fa0}.lg-pay,.lg-give,.lg-take,.lg-debt,.lg-open{--tc:#4d5b55}
-body.worker [data-editbuy],body.worker [data-void],body.worker [data-editdiff],body.worker [data-editinv],body.worker [data-delp],body.worker [data-edit],body.worker [data-saveedit],body.worker [data-sdedit],body.worker [data-sddel],body.worker [data-cashview],body.worker #x-shop{display:none!important}
+body.worker [data-editbuy],body.worker [data-void],body.worker [data-editdiff],body.worker [data-editinv],body.worker .discbox,body.worker [data-delp],body.worker [data-edit],body.worker [data-saveedit],body.worker [data-sdedit],body.worker [data-sddel],body.worker [data-cashview],body.worker #x-shop{display:none!important}
 #print{display:none}
 @media print{body>*:not(#print){display:none!important}body{background:#fff}
 #print.doc{display:block!important;direction:rtl;color:#000}#print.labels{display:grid!important;grid-template-columns:repeat(3,1fr);gap:3mm;color:#000;direction:rtl}
@@ -1097,19 +1097,51 @@ function makeReceipt(inv){
   const recs=tx.filter(t=>!t.void&&t.k==="sale"&&invOf(t)===inv);
   if(!recs.length)return null;
   const f=recs[0],all=Object.fromEntries(calc(tx).all.map(i=>[i.id,i]));
-  const rows=recs.map(t=>isDeliv(all[t.item])?{code:"",name:"خدمة التوصيل",qty:1,price:t.total,total:t.total}:({code:all[t.item]?.code||"",name:(all[t.item]?.name||"صنف")+(t.w?" (جملة)":""),qty:t.qty,price:r2(t.total/t.qty),total:t.total}));
-  const r={inv,no:f.no||noOf("sale",inv),d:f.d,name:f.cust||"",phone:f.phone||"",rows,total:r2(rows.reduce((a,l)=>a+l.total,0))};
+  const rows=recs.map(t=>isDeliv(all[t.item])?{code:"",name:"خدمة التوصيل",qty:1,price:t.total,total:t.total}:({code:all[t.item]?.code||"",name:(all[t.item]?.name||"صنف")+(t.w?" (جملة)":""),qty:t.qty,price:r2((t.total+(t.disc||0))/t.qty),total:r2(t.total+(t.disc||0))}));
+  const r={inv,no:f.no||noOf("sale",inv),d:f.d,name:f.cust||"",phone:f.phone||"",rows,disc:r2(recs.reduce((a,t)=>a+(t.disc||0),0)),total:r2(recs.reduce((a,t)=>a+t.total,0))};
   if(recs.some(t=>t.paid!==undefined&&t.paid<t.total))r.paid=r2(recs.reduce((a,t)=>a+(t.paid??t.total),0));
-  r.text=[SHOP.name,`فاتورة رقم ${r.no} - ${r.d}`,r.name?"العميل: "+r.name:"",...rows.map(l=>`${l.name}${l.code?" (كود "+l.code+")":""}: ${l.qty} × ${money(l.price)} = ${money(l.total)}`),`الإجمالي: ${money(r.total)} ج.م`,r.paid!==undefined?`المدفوع: ${money(r.paid)} · الباقي: ${money(r.total-r.paid)} ج.م`:"","شكراً لتعاملك معنا"].filter(Boolean).join("\n");
+  r.text=[SHOP.name,`فاتورة رقم ${r.no} - ${r.d}`,r.name?"العميل: "+r.name:"",...rows.map(l=>`${l.name}${l.code?" (كود "+l.code+")":""}: ${l.qty} × ${money(l.price)} = ${money(l.total)}`),r.disc?`الخصم: ${money(r.disc)} ج.م`:"",`الإجمالي: ${money(r.total)} ج.م`,r.paid!==undefined?`المدفوع: ${money(r.paid)} · الباقي: ${money(r.total-r.paid)} ج.م`:"","شكراً لتعاملك معنا"].filter(Boolean).join("\n");
   return r;
 }
+/* خصم على فاتورة متسجلة: الرقم هو إجمالي الخصم على الفاتورة كلها */
+let discInv=null;
+const discBox=(inv,cur)=>discInv!==inv?`<div class="discbox"><p><button type="button" class="alt" data-disc="${esc(inv)}">➖ خصم على الفاتورة${cur?" ("+money(cur)+")":""}</button></p></div>`:
+  `<div class="discbox"><label>الخصم على الفاتورة كلها بالجنيه<input id="discval" type="number" step="any" min="0" inputmode="decimal" value="${cur||""}" placeholder="مثلاً 60"></label><p><button type="button" class="save" data-discsave="${esc(inv)}">احفظ الخصم</button></p><p><small>لو عايز تلغي الخصم اكتب 0.</small></p></div>`;
+async function saveDiscount(inv){
+  if(!ready||busy||asking)return say("استنى لحظة وحاول تاني");
+  const raw=digits($("discval")?.value||"").trim(),val=r2(Number(raw));
+  if(raw===""||!(val>=0))return say("اكتب قيمة الخصم");
+  const old=tx.filter(t=>!t.void&&t.k==="sale"&&invOf(t)===inv),key=Object.keys(months).find(k=>months[k].some(t=>t.id===old[0]?.id));
+  if(!key)return say("الفاتورة دي مش موجودة");
+  const items=Object.fromEntries(calc(tx).all.map(i=>[i.id,i])),goods=old.filter(t=>!isDeliv(items[t.item]));
+  const gross=t=>r2(t.total+(t.disc||0)),sum=r2(goods.reduce((a,t)=>a+gross(t),0));
+  if(!(val<sum))return say("الخصم لازم يبقى أقل من تمن البضاعة "+money(sum));
+  let left=val;const next=new Map();
+  goods.forEach((t,i)=>{const d=i===goods.length-1?left:r2(val*gross(t)/sum);left=r2(left-d);next.set(t.id,{...t,total:r2(gross(t)-d),disc:d||undefined})});
+  const all=old.map(t=>next.get(t.id)||{...t});
+  /* الفاتورة الآجل: المدفوع ميزيدش عن الإجمالي الجديد */
+  if(old.some(t=>t.paid!==undefined)){const total=r2(all.reduce((a,t)=>a+t.total,0)),paid=r2(Math.min(total,old.reduce((a,t)=>a+(t.paid??t.total),0)));
+    let rest=paid;all.forEach((t,i)=>{const part=i===all.length-1?rest:r2(total?paid*t.total/total:0);rest=r2(rest-part);t.paid=part})}
+  const ids=new Set(old.map(t=>t.id));let put=false;
+  const list=months[key].flatMap(t=>{if(!ids.has(t.id))return [t];const add=put?[]:all.map(r=>({...JSON.parse(JSON.stringify(r)),id:newId()}));put=true;return [...add,{...t,void:true}]});
+  asking=true;
+  try{
+    discInv=null;
+    if(!await save(key,list,val?"اتسجل الخصم ✓":"اتلغى الخصم ✓"))return;
+    if(receipt&&receipt.inv===inv)receipt=makeReceipt(inv);
+    render();
+  }finally{asking=false}
+}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.disc){discInv=b.dataset.disc;const y=scrollY;render();scrollTo(0,y);$("discval")?.focus()}
+  if(b.dataset.discsave)saveDiscount(b.dataset.discsave)});
 function drawInvoice(r){
   const W=1080,M=20,cols=[["الكود",130],["اسم الصنف",420],["الكمية",130],["السعر",170],["المجموع",190]];
   const c=document.createElement("canvas"),g=c.getContext("2d"),font=(px,b)=>g.font=`${b?700:400} ${px}px Cairo,Tahoma,Arial,sans-serif`;
   font(32);
   const wrap=(t,max)=>{const out=[];let line="";for(const w of String(t).split(/\s+/)){const n=line?line+" "+w:w;if(g.measureText(n).width<=max){line=n;continue}if(line)out.push(line);line="";for(const ch of w){if(g.measureText(line+ch).width>max){out.push(line);line=""}line+=ch}}if(line)out.push(line);return out.length?out:[""]};
   const rows=r.rows.map(l=>{font(32);const name=wrap(l.name,cols[1][1]-28);return {l,name,h:Math.max(1,name.length)*46+30}});
-  const headH=r.name||r.phone?340:290,extra=r.paid!==undefined?60:0,H=headH+76+rows.reduce((a,x)=>a+x.h,0)+100+170+extra;
+  const headH=r.name||r.phone?340:290,extra=r.paid!==undefined?60:0,dh=r.disc?60:0,H=headH+76+rows.reduce((a,x)=>a+x.h,0)+100+170+extra+dh;
   c.width=W;c.height=H;g.direction="rtl";g.textBaseline="middle";
   const box=(x,y,w,h,fill)=>{g.fillStyle=fill;g.fillRect(x,y,w,h)};
   const text=(t,x,y,px,color,b,align="center",max)=>{font(px,b);g.fillStyle=color;g.textAlign=align;g.fillText(t,x,y,max)};
@@ -1126,6 +1158,7 @@ function drawInvoice(r){
     const mid=i=>xs[i][0]+xs[i][1]/2,cell=(i,t)=>text(t,mid(i),y+h/2,32,"#1c2a23",false,"center",xs[i][1]-16);
     cell(0,l.code);name.forEach((t,k)=>text(t,xs[1][0]+xs[1][1]-14,y+h/2-(name.length-1)*23+k*46,32,"#1c2a23",false,"right"));
     cell(2,String(l.qty));cell(3,money(l.price));cell(4,money(l.total));grid(h);y+=h});
+  if(dh){text(`قبل الخصم: ${money(r.total+r.disc)}   الخصم: ${money(r.disc)} ج.م`,W/2,y+32,34,"#a32d22",true);y+=dh}
   box(M,y,W-2*M,100,"#f1e3b6");text("الإجمالي",W-M-24,y+50,42,"#1c2a23",true,"right");text(money(r.total)+" ج.م",M+24,y+50,46,"#14533c",true,"left");y+=100;
   if(extra){text(`المدفوع: ${money(r.paid)}   الباقي: ${money(r.total-r.paid)} ج.م`,W/2,y+38,36,"#a32d22",true);y+=extra}
   text("شكراً لتعاملك معنا",W/2,y+80,38,"#a9842f",true);
@@ -1183,9 +1216,9 @@ function salesView(all){
   h+=`<div class="pager">${nav("first","أول","M7 6l6 6-6 6M13 6l6 6-6 6",n===0)}${nav("prev","سابق","M9 6l6 6-6 6",n===0)}<strong aria-live="polite">${n+1} / ${L.length}</strong>${nav("next","لاحق","M15 6l-6 6 6 6",n===L.length-1)}${nav("last","آخر","M17 6l-6 6 6 6M11 6l-6 6 6 6",n===L.length-1)}</div>`;
   const f=v.recs[0];
   return h+`<div class="step"><div class="it-top"><strong>فاتورة رقم ${v.no}</strong><span>${esc(v.d)}</span></div>${f.cust||f.phone?`<small>العميل: ${esc([f.cust,f.phone].filter(Boolean).join(" · "))}</small>`:""}${f.note?`<small>ملاحظة: ${esc(f.note)}</small>`:""}
-    <table style="margin:10px 0"><thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>المجموع</th></tr></thead><tbody>${v.recs.map(r=>`<tr><td>${esc(names[r.item]?.name||"صنف")}<small> (${esc(names[r.item]?.code||"")})</small></td><td>${r.qty}</td><td>${money(r.total/r.qty)}</td><td>${money(r.total)}</td></tr>`).join("")}</tbody><tfoot><tr><td colspan="3">الإجمالي</td><td>${money(v.total)}</td></tr></tfoot></table>
+    <table style="margin:10px 0"><thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>المجموع</th></tr></thead><tbody>${v.recs.map(r=>`<tr><td>${esc(names[r.item]?.name||"صنف")}<small> (${esc(names[r.item]?.code||"")})</small></td><td>${r.qty}</td><td>${money((r.total+(r.disc||0))/r.qty)}</td><td>${money(r.total+(r.disc||0))}</td></tr>`).join("")}</tbody><tfoot>${v.recs.some(r=>r.disc)?`<tr><td colspan="3">الخصم</td><td>${money(v.recs.reduce((a,r)=>a+(r.disc||0),0))}</td></tr>`:""}<tr><td colspan="3">الإجمالي</td><td>${money(v.total)}</td></tr></tfoot></table>
     ${v.paid<v.total?`<p class="low" style="margin:0 0 8px">آجل: ${money(v.total-v.paid)} ج.م</p>`:""}
-    <div class="grid"><button type="button" data-showinv="${esc(v.id)}">عرض الفاتورة</button><button type="button" class="alt" data-editinv="${esc(v.id)}" data-kind="sale">تعديل</button></div></div>`;
+    <div class="grid"><button type="button" data-showinv="${esc(v.id)}">عرض الفاتورة</button><button type="button" class="alt" data-editinv="${esc(v.id)}" data-kind="sale">تعديل</button></div>${discBox(v.id,r2(v.recs.reduce((a,r)=>a+(r.disc||0),0)))}</div>`;
 }
 document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
@@ -1203,6 +1236,7 @@ function lastInvoice(){
     <p><small>الصورة: دوس الزرار، اختار واتساب، وبعدين اسم العميل. المكتوبة: بتفتح على رقم العميل لو كتبته في الفاتورة. لو الصورة مشتغلتش، دوس على الفاتورة تملا الشاشة وصورها.</small></p>
     <textarea id="invdump" rows="6" hidden readonly></textarea>
     <p><button type="button" class="alt" data-copy="1">نسخ كنص</button></p>
+    ${discBox(receipt.inv,receipt.disc)}
     <p><button type="button" class="alt" data-editinv="${esc(receipt.inv)}" data-kind="sale">تعديل الفاتورة</button></p>
     <p><button type="button" class="alt" data-newinv="1">${tab==="log"?"رجوع للسجل":"إخفاء"}</button></p>`;
 }
@@ -2389,7 +2423,7 @@ window.mk={marketers:[],orders:[],state:"load",
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="6fd61f04bc",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="29aff7caa0",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
