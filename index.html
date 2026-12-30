@@ -91,6 +91,9 @@ details.item{border-top:1px solid var(--line)}details.item[hidden]{display:none}
 label.check{display:flex;align-items:center;gap:10px;color:var(--ink);font-weight:700}label.check input{width:22px;height:22px;flex:none;accent-color:var(--brand)}.restock{margin:0;border:2px solid var(--gold);border-radius:8px;padding:6px 10px;font-size:.9rem}.restock[hidden]{display:none}
 .retfind{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--gold);border-radius:12px;padding:10px;margin-bottom:10px}.retfind label{font-weight:700;margin:0 0 6px}.retfind>div:first-of-type{display:flex;gap:8px}.retfind input{flex:1;min-width:0;margin:0;text-align:center}.retfind button{width:auto;margin:0;padding:8px 14px;white-space:nowrap}.retinfo,.retacts{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 0 0}.retinfo small{display:block;color:var(--mute)}.retacts small{color:var(--mute);flex:1;min-width:0}.retfind .retacts button,.retfind .retinfo button{flex:none;font-size:.85rem;padding:6px 10px}
 .frg .row span{flex:1;min-width:0;text-align:right}
+.stools{display:flex;gap:8px;margin:10px 0}.stools select{flex:1;min-width:0;margin:0;font-weight:700;text-align:center;border:2px solid var(--brand)}.stools button{width:56px;flex:none;margin:0;display:grid;place-items:center}
+.sdisc{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0;font-weight:700}.sdisc input{width:130px;flex:none;margin:0;text-align:center}
+.gr input[readonly]{opacity:.5}button.qbtn{background:none;border:0;text-decoration:underline;font-size:.9rem;padding:8px}
 .scanline{display:flex;align-items:center;justify-content:center;gap:10px;padding:6px}
 .sheetgrid{margin:0 -8px;border:1px solid var(--line);border-radius:8px;overflow:hidden}.gr{display:grid;grid-template-columns:minmax(0,1fr) 44px 54px 62px 28px;border-top:1px solid var(--line);align-items:stretch}
 .gr.head{border:0;background:var(--brand);color:var(--on);font-size:.8rem;font-weight:700;text-align:center}.gr.head span{padding:7px 2px}
@@ -875,9 +878,9 @@ const optBox=(k,html)=>`<div data-box="${k}" ${custOpen[k]?"":"hidden"}>${html}<
 
 /* فاتورة شراء */
 const payState=kind=>kind==="sale"?cust:bsup;
-function payBox(kind){
+function payBox(kind,noSeg){
   const p=payState(kind),c=!!p.credit,who=kind==="sale"?"العميل":"المورد",type=kind==="sale"?"c":"s";
-  return `<div class="seg"><button type="button" data-pay="0" data-kind="${kind}" aria-pressed="${!c}">كاش</button><button type="button" data-pay="1" data-kind="${kind}" aria-pressed="${c}">آجل</button></div>`+
+  return (noSeg?"":`<div class="seg"><button type="button" data-pay="0" data-kind="${kind}" aria-pressed="${!c}">كاش</button><button type="button" data-pay="1" data-kind="${kind}" aria-pressed="${c}">آجل</button></div>`)+
   (c?`<div class="two"><label>اسم ${who}<input id="pname" list="pnames" value="${esc(p.name||"")}" autocomplete="off" maxlength="60"></label><label>دفع دلوقتي<input id="ppaid" type="number" step="any" min="0" inputmode="decimal" value="${esc(p.paid||"")}" placeholder="0"></label></div><datalist id="pnames">${calc(tx).parties.filter(x=>x.type===type).map(x=>`<option value="${esc(x.name)}"></option>`).join("")}</datalist>`:"");
 }
 /* يوزع المدفوع على سطور الفاتورة ويربطها بحساب صاحبها. يرجع null لو فيه نقص */
@@ -1378,33 +1381,35 @@ function custFields(){
 }
 let grid=[],gridFor=null,asking=false;
 const emptyRow=()=>({name:"",item:"",qty:"",price:""});
-const rowHtml=(r,i,items)=>`<div class="gr" data-r="${i}"><input data-g="name" list="salenames" value="${esc(r.name)}" placeholder="اسم أو كود" autocomplete="off" aria-label="الصنف"><input data-g="qty" value="${esc(r.qty)}" inputmode="decimal" aria-label="الكمية"><input data-g="price" value="${esc(r.price)}" inputmode="decimal" aria-label="السعر"><span class="tot">${r.item&&+r.qty>0?money(r.qty*r.price):""}</span><button type="button" data-grdel="${i}" aria-label="حذف السطر">✕</button></div>`;
+const isDrow=r=>!!r.item&&isDeliv(calc(tx).all.find(x=>x.id===r.item));
+const rowHtml=(r,i,items)=>`<div class="gr" data-r="${i}"><input data-g="name" list="salenames" value="${esc(r.name)}" placeholder="اسم أو كود" autocomplete="off" aria-label="الصنف"><input data-g="qty" value="${esc(r.qty)}" ${r.dlv?"readonly":""} inputmode="decimal" aria-label="الكمية"><input data-g="price" value="${esc(r.price)}" inputmode="decimal" aria-label="السعر"><span class="tot">${r.item&&+r.qty>0?money(r.qty*r.price):""}</span><button type="button" data-grdel="${i}" aria-label="حذف السطر">✕</button></div>`;
 let saleMode="r";
 const priceFor=(it,qty)=>it.whole>0&&(saleMode==="w"||(it.wmin>0&&qty>=it.wmin))?it.whole:it.price;
 const isWhole=(it,price)=>!!it&&it.whole>0&&it.whole!==it.price&&Math.abs(Number(price)-it.whole)<.005;
-function reprice(i,it){const r=grid[i];if(!r||!it||r.manual)return;r.price=String(priceFor(it,Number(r.qty)||0));const x=document.querySelector(`#gbody [data-r="${i}"] [data-g="price"]`);if(x)x.value=r.price}
+function reprice(i,it){const r=grid[i];if(!r||!it||r.manual||isDeliv(it))return;r.price=String(priceFor(it,Number(r.qty)||0));const x=document.querySelector(`#gbody [data-r="${i}"] [data-g="price"]`);if(x)x.value=r.price}
 function setMode(m){saleMode=m;const items=calc(tx).items;grid.forEach((r,i)=>{if(r.item){r.manual=false;reprice(i,items.find(x=>x.id===r.item))}});
   document.querySelectorAll("[data-mode2]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode2===m));syncGrid()}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-mode2]");if(b)setMode(b.dataset.mode2)});
 const findItem=(items,text,loose)=>{const q=norm(text);if(!q)return null;
   const exact=items.find(i=>norm(i.name)===q)||items.find(i=>norm(i.code)===q||i.bar===q);
-  if(exact||!loose)return exact||null;const L=items.filter(i=>norm(i.name).includes(q));return L.length===1?L[0]:null};
+  if(exact||!loose)return exact||null;if(q===norm("توصيل")){const d=items.find(isDeliv);if(d)return d}const L=items.filter(i=>norm(i.name).includes(q));return L.length===1?L[0]:null};
 /* السطور الكاملة هي اللي بتتحسب في الفاتورة */
 function syncGrid(){
-  cart=grid.filter(r=>r.item&&Number(r.qty)>0).map(r=>({item:r.item,qty:Number(r.qty),price:r2(Math.max(0,Number(r.price)||0))}));gridFor=cart;draft();
+  cart=grid.filter(r=>r.item&&Number(r.qty)>0&&(!r.dlv||Number(r.price)>0)).map(r=>r.dlv?{item:r.item,qty:r2(Number(r.price)),price:1}:{item:r.item,qty:Number(r.qty),price:r2(Math.max(0,Number(r.price)||0))});gridFor=cart;draft();
   const items=calc(tx).items,need={};let msg="";
   document.querySelectorAll("#gbody .gr").forEach((el,i)=>{const r=grid[i];if(!r)return;const it=items.find(x=>x.id===r.item),q=Number(r.qty)||0;
     el.querySelector(".tot").textContent=it&&q>0?money(q*(Number(r.price)||0)):"";
     let over=false,low=false;
-    if(it){need[it.id]=(need[it.id]||0)+q;over=need[it.id]>avail(it);low=r.price!==""&&unitCost(it)>0&&Number(r.price)<unitCost(it)-.005}
+    if(it){need[it.id]=(need[it.id]||0)+(r.dlv?Number(r.price)||0:q);over=need[it.id]>avail(it);low=!r.dlv&&r.price!==""&&unitCost(it)>0&&Number(r.price)<unitCost(it)-.005}
     el.querySelector('[data-g="qty"]').classList.toggle("wrong",over);el.querySelector('[data-g="price"]').classList.toggle("wrong",low);el.querySelector('[data-g="price"]').classList.toggle("whole",isWhole(it,r.price));
-    if(over)msg="المتاح من "+it.name+" "+avail(it)+" بس";else if(low&&!msg)msg="✕ سعر "+it.name+" أقل من تكلفته"});
+    if(over)msg=r.dlv?"رصيد التوصيل "+money(avail(it))+" بس، اشحنه من «رصيد التوصيل»":"المتاح من "+it.name+" "+avail(it)+" بس";else if(low&&!msg)msg="✕ سعر "+it.name+" أقل من تكلفته"});
   const m=$("gmsg");if(m){m.hidden=!msg;m.textContent=msg}
   preview();
 }
 function rowMatched(i,it){
   const r=grid[i],el=document.querySelector(`#gbody [data-r="${i}"]`);if(!el)return;
-  r.item=it.id;r.name=it.name;if(!r.qty)r.qty="1";r.manual=false;r.price=String(priceFor(it,Number(r.qty)));
+  r.item=it.id;r.dlv=isDeliv(it);r.name=r.dlv?"توصيل":it.name;if(!r.qty||r.dlv)r.qty="1";r.manual=false;r.price=r.dlv?"":String(priceFor(it,Number(r.qty)));
+  el.querySelector('[data-g="qty"]').readOnly=r.dlv;
   for(const k of ["name","qty","price"])el.querySelector(`[data-g="${k}"]`).value=r[k];
   if(i===grid.length-1){grid.push(emptyRow());$("gbody").insertAdjacentHTML("beforeend",rowHtml(grid[i+1],i+1,[]))}
 }
@@ -1412,8 +1417,9 @@ function gridInput(t,loose){
   const i=Number(t.closest(".gr").dataset.r),k=t.dataset.g,r=grid[i];if(!r)return;
   if(k==="name"){
     r.name=t.value;const it=findItem(calc(tx).items,t.value,loose);
-    if(it){if(r.item!==it.id){r.item="";rowMatched(i,it)}else if(loose){r.name=it.name;t.value=it.name}}
-    else r.item="";
+    if(it){if(r.item!==it.id){r.item="";rowMatched(i,it)}else if(loose){r.name=r.dlv?"توصيل":it.name;t.value=r.name}}
+    else{r.item="";if(r.dlv){r.dlv=false;t.closest(".gr").querySelector('[data-g="qty"]').readOnly=false}
+      if(loose&&norm(t.value)===norm("توصيل"))say("اشحن رصيد التوصيل الأول من «رصيد التوصيل»")}
     t.classList.toggle("wrong",loose&&!!t.value.trim()&&!r.item);
   }else{r[k]=t.value=digits(t.value).replace(/[^0-9.]/g,"");
     if(k==="price")r.manual=t.value!=="";else if(r.item)reprice(i,calc(tx).items.find(x=>x.id===r.item))}
@@ -1531,16 +1537,17 @@ document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)r
   if(b.dataset.dmg)damage(b.dataset.dmg);
   if(b.id==="cleanold")runClean()});
 function saleView(items){
-  if(gridFor!==cart){grid=cart.map(l=>({name:items.find(i=>i.id===l.item)?.name||"",item:l.item,qty:String(l.qty),price:String(l.price),manual:true}));gridFor=cart}
+  if(gridFor!==cart){grid=cart.map(l=>{const it=items.find(i=>i.id===l.item);return it&&isDeliv(it)?{name:"توصيل",item:l.item,qty:"1",price:String(r2(l.qty*l.price)),manual:true,dlv:true}:{name:it?.name||"",item:l.item,qty:String(l.qty),price:String(l.price),manual:true}});gridFor=cart}
   if(!grid.length||grid[grid.length-1].name)grid.push(emptyRow());
   const qe=qmode?.type==="edit",head=qmode?`<div class="invhead"><div><h2>${qe?"تعديل عرض سعر":"فاتورة من عرض سعر"} ${qmode.no}</h2><small>${today()}</small></div><button type="button" class="alt" data-qcancel="1" style="width:auto">إلغاء</button></div>`:invHead("sale");
-  return head+`<form data-k="sale">${custFields()}<button type="button" class="alt scanline" data-scan="pick">${BARS}<span>امسح الباركود</span></button>
-  <div class="seg"><button type="button" data-mode2="r" aria-pressed="${saleMode==="r"}">قطاعي</button><button type="button" data-mode2="w" aria-pressed="${saleMode==="w"}">جملة</button></div>
+  return head+`<form data-k="sale">${custFields()}<div class="stools">
+  <select id="smode" aria-label="قطاعي أو جملة"><option value="r" ${saleMode==="r"?"selected":""}>قطاعي</option><option value="w" ${saleMode==="w"?"selected":""}>جملة</option></select>
+  ${qmode?.type==="edit"?"":`<select id="spay" aria-label="كاش أو آجل"><option value="0">كاش</option><option value="1" ${payState("sale").credit?"selected":""}>آجل</option></select>`}
+  ${iconBtn("pick")}</div>${qmode?.type==="edit"?"":payBox("sale",true)}
   <div class="sheetgrid"><div class="gr head"><span>الصنف</span><span>الكمية</span><span>السعر</span><span>المجموع</span><span></span></div><div id="gbody">${grid.map((r,i)=>rowHtml(r,i,items)).join("")}</div></div>
-  <datalist id="salenames">${items.map(i=>`<option value="${esc(i.name)}">كود ${esc(i.code)} · متاح ${avail(i)}</option>`).join("")}</datalist>
-  ${dlvStrip(items)}
+  <datalist id="salenames">${items.some(isDeliv)?`<option value="توصيل">اكتب تمنه في خانة السعر</option>`:""}${items.filter(i=>!isDeliv(i)).map(i=>`<option value="${esc(i.name)}">كود ${esc(i.code)} · متاح ${avail(i)}</option>`).join("")}</datalist>
   <p id="gmsg" class="lossmsg" role="alert" hidden></p>
-  ${totalBar}${qe?"":`<label class="sdisc">➖ خصم على الفاتورة<input id="sdisc" inputmode="decimal" value="${esc(cust.disc||"")}" placeholder="0" autocomplete="off"></label>`}${qmode?.type==="edit"?"":payBox("sale")}${qe?`<button type="button" class="save" data-qsave="1">حفظ تعديل عرض السعر</button>`:`<button class="save">${isEdit("sale")?"حفظ التعديل":"حفظ الفاتورة"}</button>${isEdit("sale")||qmode?"":`<button type="button" class="alt qbtn" data-qsave="1">📄 حفظ كعرض سعر</button>`}`}</form>`;
+  ${totalBar}${qe?"":`<label class="sdisc"><span>خصم</span><input id="sdisc" inputmode="decimal" value="${esc(cust.disc||"")}" placeholder="0" autocomplete="off"></label>`}${qe?`<button type="button" class="save" data-qsave="1">حفظ تعديل عرض السعر</button>`:`<button class="save">${isEdit("sale")?"حفظ التعديل":"حفظ الفاتورة"}</button>${isEdit("sale")||qmode?"":`<button type="button" class="alt qbtn" data-qsave="1">📄 حفظ كعرض سعر</button>`}`}</form>`;
 }
 /* يقرا السطر المكتوب دلوقتي ويضيفه للفاتورة */
 function takeLine(){
@@ -2208,6 +2215,8 @@ function render(){
 }
 const saleDisc=()=>{const v=r2(Number(digits(cust.disc||""))||0);return v>0&&v<cartSum()?v:0};
 document.addEventListener("input",e=>{if(e.target.id==="sdisc"){cust.disc=e.target.value;draft();preview()}});
+document.addEventListener("change",e=>{const t=e.target;if(t.id==="smode")setMode(t.value);
+  if(t.id==="spay"){payState("sale").credit=t.value==="1";draft();const y=scrollY;render();preview();scrollTo(0,y)}});
 const priced=()=>tab==="sale"||(tab==="ret"&&!retBuy);
 function showMenu(open){$("drawer").hidden=!open;$("menu").setAttribute("aria-expanded",open)}
 document.addEventListener("click",e=>{if(e.target.id==="drawer")showMenu(false);if(e.target.id==="invimg")zoomInvoice()});
@@ -2554,7 +2563,7 @@ window.mk={marketers:[],orders:[],state:"load",
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="e4cd146ff0",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="4be9822bc0",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
