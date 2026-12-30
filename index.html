@@ -89,6 +89,7 @@ details.item{border-top:1px solid var(--line)}details.item[hidden]{display:none}
 .pager{display:grid;grid-template-columns:1fr 1fr 1.2fr 1fr 1fr;gap:6px;align-items:center;margin-bottom:4px}.pager strong{text-align:center;font-variant-numeric:tabular-nums;direction:ltr}.pager button{display:grid;justify-items:center;padding:4px 0;font-size:.8rem}
 .step small{color:var(--mute);display:block}.step td small{display:inline}
 label.check{display:flex;align-items:center;gap:10px;color:var(--ink);font-weight:700}label.check input{width:22px;height:22px;flex:none;accent-color:var(--brand)}.restock{margin:0;border:2px solid var(--gold);border-radius:8px;padding:6px 10px;font-size:.9rem}.restock[hidden]{display:none}
+.retfind{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--gold);border-radius:12px;padding:10px;margin-bottom:10px}.retfind label{font-weight:700;margin:0 0 6px}.retfind>div:first-of-type{display:flex;gap:8px}.retfind input{flex:1;min-width:0;margin:0;text-align:center}.retfind button{width:auto;margin:0;padding:8px 14px;white-space:nowrap}.retinfo,.retacts{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 0 0}.retinfo small{display:block;color:var(--mute)}.retacts small{color:var(--mute);flex:1;min-width:0}.retfind .retacts button,.retfind .retinfo button{flex:none;font-size:.85rem;padding:6px 10px}
 .scanline{display:flex;align-items:center;justify-content:center;gap:10px;padding:6px}
 .sheetgrid{margin:0 -8px;border:1px solid var(--line);border-radius:8px;overflow:hidden}.gr{display:grid;grid-template-columns:minmax(0,1fr) 44px 54px 62px 28px;border-top:1px solid var(--line);align-items:stretch}
 .gr.head{border:0;background:var(--brand);color:var(--on);font-size:.8rem;font-weight:700;text-align:center}.gr.head span{padding:7px 2px}
@@ -346,21 +347,119 @@ try{const x=JSON.parse(localStorage.getItem("qasr-draft"));if(x){
 function draft(){try{localStorage.setItem("qasr-draft",JSON.stringify({cart,cust,bcart,bsup,icart,editing,qmode}))}catch(_){}}
 const nextNo=k=>new Set(tx.filter(t=>t.k===k).map(t=>t.inv||t.id)).size+1;
 const head=t=>`<h2>${t} <small style="font-weight:400;color:var(--mute)">· ${today()}</small></h2>`;
-/* مرتجع: من زبون يرجّع للمخزون ويطلع فلوس، ولمورد العكس */
+/* مرتجع: من زبون يرجّع للمخزون ويطلع فلوس، ولمورد العكس. بنفس شكل فاتورة البيع، وممكن برقم الفاتورة */
+let rgrid=[],rref=null,rst={no:"",note:"",party:""};
+const retReset=()=>{rgrid=[];rref=null;rst={no:"",note:"",party:""}};
+const rEmpty=()=>({name:"",item:"",qty:"",price:""});
+const rKind=()=>retBuy?"bret":"sret";
+const rPrice=it=>{if(!retBuy)return it.price||"";const b=[...tx].reverse().find(t=>!t.void&&t.k==="buy"&&t.item===it.id&&t.qty>0);return r2(b?(b.total-(b.fr||0))/b.qty:unitCost(it))||""};
+const rTotal=r=>{const q=Number(r.qty)||0,l=rref?.lines[r.item];/* رجوع بسعر الفاتورة بالظبط من غير فرق تقريب */
+  return l&&!r.manual?r2(l.total*q/l.qty):r2(q*(Number(r.price)||0))};
+const rRow=(r,i)=>{const l=rref?.lines[r.item];return `<div class="gr" data-rr="${i}"><input data-rg="name" list="retnames" value="${esc(r.name)}" placeholder="اسم أو كود" autocomplete="off" aria-label="الصنف"><input data-rg="qty" value="${esc(r.qty)}" inputmode="decimal" placeholder="${l?"≤"+l.left:""}" aria-label="الكمية"><input data-rg="price" value="${esc(r.price)}" inputmode="decimal" aria-label="السعر"><span class="tot">${r.item&&+r.qty>0?money(rTotal(r)):""}</span><button type="button" data-rdel="${i}" aria-label="حذف السطر">✕</button></div>`};
 function retView(items){
   const sale=!retBuy;
-  return `<div class="seg" style="margin-top:14px"><button type="button" data-ret="0" aria-pressed="${sale}">من زبون</button><button type="button" data-ret="1" aria-pressed="${retBuy}">لمورد</button></div><h2>${sale?"مرتجع من زبون":"مرتجع لمورد"}</h2><form data-k="ret">${optBar([["rnote",sale?"الزبون / السبب":"المورد / السبب",""]])}${optBox("rnote",field("note",sale?"اسم الزبون أو السبب":"اسم المورد أو السبب","text"))}${pick(items)}${field("qty","الكمية المرتجعة","number","required")}<label>الفلوس<select name="party"><option value="">${sale?"رجعتله كاش":"رجعلي كاش"}</option>${calc(tx).parties.filter(p=>p.type===(sale?"c":"s")).map(p=>`<option value="${esc(p.id)}">تتخصم من حساب ${esc(p.name)}</option>`).join("")}</select></label>${field("price",sale?"هترجّع للزبون كام في القطعة":"المورد هيرجّعلك كام في القطعة","number",`required value="${sale?items[0].price:""}"`)}<button>حفظ المرتجع</button></form>
+  if(!rgrid.length||(!rref&&rgrid[rgrid.length-1].name))rgrid.push(rEmpty());
+  const parties=calc(tx).parties.filter(p=>p.type===(sale?"c":"s"));
+  return `<div class="invhead"><div><h2>${sale?"مرتجع من زبون":"مرتجع لمورد"}</h2><small>${today()}</small></div></div>
+  <div class="seg"><button type="button" data-ret="0" aria-pressed="${sale}">من زبون</button><button type="button" data-ret="1" aria-pressed="${retBuy}">لمورد</button></div>
+  <form data-k="ret">
+  <div class="retfind"><label for="f-rno">${sale?"استرجاع برقم فاتورة البيع":"استرجاع برقم فاتورة الشراء"}</label><div><input id="f-rno" inputmode="numeric" placeholder="رقم الفاتورة" autocomplete="off" value="${esc(rst.no)}"><button type="button" data-rload="1">هات الفاتورة</button></div>
+  ${rref?`<p class="retinfo"><span><b>فاتورة ${rref.no}</b>${rref.name?" · "+esc(rref.name):""}<small>${esc(rref.d)} · الإجمالي ${money(rref.total)}</small></span><button type="button" class="alt" data-rclear="1">إلغاء</button></p><div class="retacts"><small>اكتب الكمية اللي راجعة قدام كل صنف</small><button type="button" class="alt" data-rall="1">رجّع الفاتورة كلها</button></div>`:""}</div>
+  <button type="button" class="alt scanline" data-scan="pick">${BARS}<span>امسح الباركود</span></button>
+  <div class="sheetgrid"><div class="gr head"><span>الصنف</span><span>الكمية</span><span>السعر</span><span>المجموع</span><span></span></div><div id="rbody">${rgrid.map(rRow).join("")}</div></div>
+  <datalist id="retnames">${items.map(i=>`<option value="${esc(i.name)}">كود ${esc(i.code)} · متاح ${i.q}</option>`).join("")}</datalist>
+  <p id="rmsg" class="lossmsg" role="alert" hidden></p>
+  <div class="totalbar" id="rtotal" aria-live="polite"><span>إجمالي المرتجع</span><b>${money(r2(rgrid.reduce((a,r)=>a+(r.item&&+r.qty>0?rTotal(r):0),0)))} <small>ج.م</small></b></div>
+  <label>الفلوس<select name="party" id="f-rparty"><option value="">${sale?"رجعتله كاش":"رجعلي كاش"}</option>${parties.map(p=>`<option value="${esc(p.id)}" ${rst.party===p.id?"selected":""}>تتخصم من حساب ${esc(p.name)}</option>`).join("")}</select></label>
+  <label>${sale?"اسم الزبون أو السبب":"اسم المورد أو السبب"}<input name="note" id="f-rnote" value="${esc(rst.note)}" placeholder="اختياري"></label>
+  <button class="save">حفظ المرتجع</button></form>
   <p><small>${sale?"البضاعة هترجع للمخزون، والفلوس هتتخصم من الخزينة أو من حساب العميل.":"البضاعة هتطلع من المخزون، والفلوس هترجع للخزينة أو تتخصم من حساب المورد."}</small></p>`;
 }
+function retSync(){
+  const items=calc(tx).items,need={};let sum=0,msg="";
+  document.querySelectorAll("#rbody .gr").forEach((el,i)=>{const r=rgrid[i];if(!r)return;const it=items.find(x=>x.id===r.item),q=Number(r.qty)||0,t=it&&q>0?rTotal(r):0;
+    el.querySelector(".tot").textContent=it&&q>0?money(t):"";sum+=t;let over=false;
+    if(it){need[it.id]=(need[it.id]||0)+q;const l=rref?.lines[it.id];
+      if(l&&need[it.id]>l.left+1e-9){over=true;msg="الباقي من "+it.name+" في الفاتورة "+l.left+" بس"}
+      else if(retBuy&&need[it.id]>it.q){over=true;msg="المتاح من "+it.name+" "+it.q+" بس"}}
+    el.querySelector('[data-rg="qty"]').classList.toggle("wrong",over)});
+  const m=$("rmsg");if(m){m.hidden=!msg;m.textContent=msg}
+  const t=$("rtotal");if(t)t.querySelector("b").innerHTML=money(r2(sum))+" <small>ج.م</small>";
+}
+function retMatch(i,it){
+  const r=rgrid[i],el=document.querySelector(`#rbody [data-rr="${i}"]`),l=rref?.lines[it.id];if(!el)return;
+  r.item=it.id;r.name=it.name;r.manual=false;r.price=String(l?r2(l.total/l.qty):rPrice(it));if(!r.qty&&!l)r.qty="1";
+  for(const k of ["name","qty","price"])el.querySelector(`[data-rg="${k}"]`).value=r[k];
+  el.querySelector('[data-rg="qty"]').placeholder=l?"≤"+l.left:"";
+  if(!rref&&i===rgrid.length-1){rgrid.push(rEmpty());$("rbody").insertAdjacentHTML("beforeend",rRow(rgrid[i+1],i+1))}
+}
+function retInput(t,loose){
+  const i=Number(t.closest(".gr").dataset.rr),k=t.dataset.rg,r=rgrid[i];if(!r)return;
+  if(k==="name"){
+    r.name=t.value;const it=findItem(calc(tx).items,t.value,loose),ok=it&&(!rref||rref.lines[it.id]);
+    if(ok){if(r.item!==it.id){r.item="";retMatch(i,it)}else if(loose){r.name=it.name;t.value=it.name}}
+    else{r.item="";if(loose&&it&&rref)say(it.name+" مش موجود في الفاتورة دي")}
+    t.classList.toggle("wrong",loose&&!!t.value.trim()&&!r.item);
+  }else{r[k]=t.value=digits(t.value).replace(/[^0-9.]/g,"");if(k==="price")r.manual=true}
+  retSync();
+}
+function retScan(it){
+  const l=rref?.lines[it.id];
+  if(rref&&!l)return say(it.name+" مش موجود في الفاتورة دي");
+  let i=rgrid.findIndex(r=>r.item===it.id);
+  if(i>=0)rgrid[i].qty=String((Number(rgrid[i].qty)||0)+1);
+  else{i=rgrid.findIndex(r=>!r.name);if(i<0)i=rgrid.push(rEmpty())-1;retMatch(i,it);rgrid[i].qty="1"}
+  render();retSync();say("اتضاف "+it.name);
+}
+/* يجيب أصناف الفاتورة بسعرها، ويطرح اللي رجع منها قبل كده */
+function retLoad(){
+  const no=Number(toCode(rst.no)),k=retBuy?"buy":"sale";
+  if(!no)return say("اكتب رقم الفاتورة");
+  const hit=[...tx].reverse().find(t=>t.k===k&&!t.void&&(t.no||noOf(k,invOf(t)))===no);
+  if(!hit)return say("مفيش فاتورة "+(retBuy?"شراء":"بيع")+" رقم "+no);
+  const inv=invOf(hit),L=tx.filter(t=>t.k===k&&!t.void&&invOf(t)===inv),items=calc(tx).items,lines={};
+  for(const t of L){const l=lines[t.item]||(lines[t.item]={qty:0,total:0});l.qty+=t.qty;l.total+=t.total-(retBuy?t.fr||0:0)}
+  for(const [id,l] of Object.entries(lines)){
+    const back=tx.filter(t=>!t.void&&t.k===rKind()&&t.ref===inv&&t.item===id).reduce((a,t)=>a+t.qty,0);
+    l.left=r2(Math.max(0,l.qty-back));if(!l.left||!items.some(i=>i.id===id))delete lines[id]}
+  if(!Object.keys(lines).length)return say("فاتورة "+no+" مرجّعة كلها قبل كده");
+  const total=r2(L.reduce((a,t)=>a+t.total,0)),paid=r2(L.reduce((a,t)=>a+(t.paid!==undefined?t.paid:t.total),0)),party=L.find(t=>t.party)?.party||"",name=L.find(t=>t.cust)?.cust||calc(tx).parties.find(p=>p.id===party)?.name||"";
+  rref={inv,no,name,d:hit.d,total,lines};
+  rgrid=Object.entries(lines).map(([id,l])=>({name:items.find(i=>i.id===id).name,item:id,qty:"",price:String(r2(l.total/l.qty)),manual:false}));
+  rst.note=name;rst.party=paid<total-.005?party:"";say("");render();
+}
+document.addEventListener("input",e=>{const t=e.target;
+  if(t.id==="f-rno")rst.no=t.value;if(t.id==="f-rnote")rst.note=t.value;
+  if(t.dataset?.rg&&t.closest("#rbody")){
+    if(t.dataset.rg==="name"&&/^\d+$/.test(digits(t.value))){rgrid[Number(t.closest(".gr").dataset.rr)].name=t.value;return}
+    retInput(t,false)}});
+document.addEventListener("change",e=>{if(e.target.id==="f-rparty")rst.party=e.target.value;if(e.target.dataset?.rg==="name"&&e.target.closest("#rbody"))retInput(e.target,true)});
+document.addEventListener("keydown",e=>{const t=e.target;if(e.key!=="Enter")return;
+  if(t.id==="f-rno"){e.preventDefault();return retLoad()}
+  if(!t.dataset?.rg)return;e.preventDefault();if(t.dataset.rg==="name")retInput(t,true);
+  const all=[...document.querySelectorAll("#rbody input")];all[all.indexOf(t)+1]?.focus()});
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.rload)retLoad();
+  if(b.dataset.rclear){retReset();say("");render()}
+  if(b.dataset.rall&&rref){rgrid.forEach(r=>{const l=rref.lines[r.item];if(l){r.qty=String(l.left);r.price=String(r2(l.total/l.qty));r.manual=false}});render();retSync()}
+  if(b.dataset.rdel!==undefined){rgrid.splice(Number(b.dataset.rdel),1);render();retSync()}});
 async function saveReturn(d){
-  const it=calc(tx).items.find(i=>i.id===d.item),qty=Number(d.qty),k=retBuy?"bret":"sret";
-  if(!it)return say("اختار الصنف");
-  if(!(qty>0))return say("اكتب كمية أكبر من صفر");
-  if(d.price===""||Number(d.price)<0)return say("اكتب السعر");
-  if(k==="bret"&&qty>it.q)return say("المتاح من "+it.name+" "+it.q+" بس");
-  if(k==="sret"){const out=tx.filter(t=>!t.void&&t.item===it.id).reduce((a,t)=>a+(t.k==="sale"?t.qty:t.k==="sret"?-t.qty:0),0);
-    if(qty>out)return say("المبيوع من "+it.name+" "+r2(out)+" بس")}
-  await addMany([{k,item:it.id,qty,total:r2(qty*Number(d.price)),note:(d.note||"").trim(),...(d.party?{party:d.party}:{})}],"اتسجل المرتجع ✓");custOpen={};render();
+  const items=calc(tx).items,k=rKind(),rows=rgrid.filter(r=>r.name.trim()&&!(rref&&!(Number(r.qty)>0))),need={};
+  if(!rows.length)return say(rref?"اكتب الكمية اللي راجعة":"اختار الصنف واكتب الكمية");
+  for(const r of rows){const it=items.find(i=>i.id===r.item);
+    if(!it)return say("الصنف «"+r.name+"» مش موجود");
+    if(!(Number(r.qty)>0))return say("اكتب كمية "+it.name);
+    if(r.price===""||Number(r.price)<0)return say("اكتب سعر "+it.name);
+    const q=need[it.id]=r2((need[it.id]||0)+Number(r.qty)),l=rref?.lines[it.id];
+    if(rref&&!l)return say(it.name+" مش موجود في الفاتورة دي");
+    if(l&&q>l.left)return say("الباقي من "+it.name+" في الفاتورة "+l.left+" بس");
+    if(k==="bret"&&q>it.q)return say("المتاح من "+it.name+" "+it.q+" بس");
+    if(k==="sret"){const out=tx.filter(t=>!t.void&&t.item===it.id).reduce((a,t)=>a+(t.k==="sale"?t.qty:t.k==="sret"?-t.qty:0),0);
+      if(q>r2(out))return say("المبيوع من "+it.name+" "+r2(out)+" بس")}}
+  const note=[(d.note||"").trim(),rref?"فاتورة "+rref.no:""].filter(Boolean).join(" · ");
+  const recs=rows.map(r=>({k,item:r.item,qty:Number(r.qty),total:rTotal(r),note,...(d.party?{party:d.party}:{}),...(rref?{ref:rref.inv}:{})}));
+  if(!await addMany(recs,"اتسجل المرتجع ✓"))return;
+  retReset();render();
 }
 
 /* تقرير أي مدة: كلها فولدر واحد */
@@ -983,6 +1082,7 @@ function scanned(kind,code){
     const other=items.find(i=>i.bar===code&&i.id!==editItem);if(other)alert("الباركود ده متسجل لصنف: "+other.name);return}
   if(!it)return alert("الباركود "+code+" مش متسجل لأي صنف.\nسجّله من «المخزون» ← تعديل ← الباركود.");
   if(kind==="stock"){const el=$("findstock");if(!el)return;el.value=it.bar||it.code;el.dispatchEvent(new Event("input",{bubbles:true}));el.scrollIntoView({block:"center"});return}
+  if(tab==="ret")return retScan(it);
   if(tab==="sale")return scanRow(it);
   const sel=$("f-item");if(!sel)return;
   if($("find"))$("find").value="";if($("findcode"))$("findcode").value="";
@@ -2154,7 +2254,7 @@ document.addEventListener("click",async e=>{
   if(b.dataset.remind){const p=calc(tx).parties.find(p=>p.id===b.dataset.remind),a=$("dump");
     a.value=p.net>0?`أهلاً ${p.name}، المتبقي على حضرتك لـ${SHOP.name} هو ${money(p.net)} ج.م. شكراً لتعاملك معنا.`:`أهلاً ${p.name}، رصيد الحساب بينا ${money(Math.abs(p.net))} ج.م.`;
     try{await navigator.clipboard.writeText(a.value);say("اتنسخت. الصقها في الواتساب")}catch(_){a.hidden=false;a.select();say("انسخ النص يدوي")}}
-  if(b.dataset.tab){showMenu(false);retBuy=repFolder=false;repOpen="d";cashShow=capOpen=false;sheet=false;receipt=null;editItem=null;who=null;costView=null;bp="d";sdF="open";sdoc=null;qi=null;qq="";lq="";document.body.style.overflow="";stockF="all";salesR="today";salesI=salesFrom=salesTo=null;qf="today";qfrom=qto=repDay=null;tab=b.dataset.tab;say("");render();preview();scrollTo(0,0)}
+  if(b.dataset.tab){showMenu(false);retReset();retBuy=repFolder=false;repOpen="d";cashShow=capOpen=false;sheet=false;receipt=null;editItem=null;who=null;costView=null;bp="d";sdF="open";sdoc=null;qi=null;qq="";lq="";document.body.style.overflow="";stockF="all";salesR="today";salesI=salesFrom=salesTo=null;qf="today";qfrom=qto=repDay=null;tab=b.dataset.tab;say("");render();preview();scrollTo(0,0)}
   if(b.dataset.void){
     if(b.textContent!=="متأكد؟"){b.textContent="متأكد؟";return}
     const key=Object.keys(months).find(k=>months[k].some(t=>t.id===b.dataset.void));
@@ -2189,7 +2289,7 @@ document.addEventListener("click",async e=>{
   if(b.id==="wipeall")await wipeAll();
   if(b.id==="hidedump"){$("dump").hidden=b.hidden=true;$("dump").blur();say("")}
   if(b.id==="capfolder"){capOpen=!capOpen;say("");render()}
-  if(b.dataset.ret){retBuy=b.dataset.ret==="1";say("");render()}
+  if(b.dataset.ret){retBuy=b.dataset.ret==="1";retReset();say("");render()}
   if(b.id==="menu")showMenu(true);
   if(b.dataset.cust){const k=b.dataset.cust,open=!custOpen[k];custOpen={[k]:open};
     document.querySelectorAll("[data-box]").forEach(el=>el.hidden=!custOpen[el.dataset.box]);
@@ -2423,7 +2523,7 @@ window.mk={marketers:[],orders:[],state:"load",
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="29aff7caa0",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="c4fd57e1cf",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
