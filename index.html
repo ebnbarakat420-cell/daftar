@@ -250,6 +250,7 @@ function stockView(items){
   const pieces=r2(items.reduce((a,i)=>a+i.q,0)),value=r2(items.reduce((a,i)=>a+i.v,0));
   let h=`<div class="invhead"><h2>المخزون</h2></div><div class="sum"><span><small>أصناف</small>${items.length}</span><span><small>قطع</small>${pieces}</span><span><small>قيمة بالتكلفة</small>${money(value)}</span></div>`;
   if(!items.length)return h+"<p>لسه مفيش أصناف. ضيفها من «فاتورة شراء».</p>";
+  if(!isWorker())h+=freightPanel();
   h+=`<div class="qfind three">${pickSel("stockf","عرض",[["all",`الكل (${items.length})`],["low",`قليل (${low.length})`],["loss",`خسارة (${loss.length})`]],stockF,"📦")}${findIn("findstock","بالاسم أو الكود")}${iconBtn("stock")}</div>`;
   return h+(list.length?`<div class="stocklist"><div class="cols head"><span>الصنف</span><span>الكمية</span><span>التكلفة</span><span>قطاعي</span></div>${list.map(itemRow).join("")}</div><p><small>دوس على الصنف عشان التعديل والحذف.</small></p>`:"<p>مفيش أصناف هنا ✓</p>");
 }
@@ -931,7 +932,7 @@ function newItemsForm(){
   if(igridFor!==icart){igrid=icart.map(l=>{const r=emptyI();for(const k in r)if(l[k]!==undefined&&k!=="open")r[k]=String(l[k]);return r});igridFor=icart}
   if(!igrid.length||usedRow(igrid[igrid.length-1]))igrid.push(emptyI());
   setTimeout(syncItems);
-  return `<div class="invhead"><div><h2>فاتورة شراء</h2><small>${today()}</small></div><span class="invno">رقم ${nextNo("buy")}</span></div>${isWorker()?"":freightPanel()}<form data-k="item"><button type="button" class="alt scanline" data-scan="new">${BARS}<span>امسح الباركود</span></button>
+  return `<div class="invhead"><div><h2>فاتورة شراء</h2><small>${today()}</small></div><span class="invno">رقم ${nextNo("buy")}</span></div><form data-k="item"><button type="button" class="alt scanline" data-scan="new">${BARS}<span>امسح الباركود</span></button>
   <div id="ibody">${igrid.map(iRow).join("")}</div>
   <datalist id="itemnames">${calc(tx).items.map(i=>`<option value="${esc(i.name)}">متاح ${i.q}</option>`).join("")}</datalist>
   <label>نقل وتحميل الفاتورة كلها (لو فيه)<input id="gfreight" inputmode="decimal" value="${esc(bsup.freight||"")}" placeholder="0"></label>
@@ -2201,7 +2202,7 @@ function render(){
   if(!over.hidden)document.body.style.overflow="hidden";
   if(tab==="est")estCalc();
   if(tab==="tr")trCalc();
-  if(tab==="items"&&frOpen)frCount();
+  if(tab==="store"&&frOpen)frCount();
 }
 const saleDisc=()=>{const v=r2(Number(digits(cust.disc||""))||0);return v>0&&v<cartSum()?v:0};
 document.addEventListener("input",e=>{if(e.target.id==="sdisc"){cust.disc=e.target.value;draft();preview()}});
@@ -2284,7 +2285,7 @@ document.addEventListener("click",async e=>{
   if(b.dataset.remind){const p=calc(tx).parties.find(p=>p.id===b.dataset.remind),a=$("dump");
     a.value=p.net>0?`أهلاً ${p.name}، المتبقي على حضرتك لـ${SHOP.name} هو ${money(p.net)} ج.م. شكراً لتعاملك معنا.`:`أهلاً ${p.name}، رصيد الحساب بينا ${money(Math.abs(p.net))} ج.م.`;
     try{await navigator.clipboard.writeText(a.value);say("اتنسخت. الصقها في الواتساب")}catch(_){a.hidden=false;a.select();say("انسخ النص يدوي")}}
-  if(b.dataset.tab){showMenu(false);retReset();retBuy=repFolder=false;repOpen="d";cashShow=capOpen=false;sheet=false;receipt=null;editItem=null;who=null;costView=null;bp="d";sdF="open";sdoc=null;qi=null;qq="";lq="";document.body.style.overflow="";stockF="all";salesR="today";salesI=salesFrom=salesTo=null;qf="today";qfrom=qto=repDay=null;tab=b.dataset.tab;say("");render();preview();scrollTo(0,0)}
+  if(b.dataset.tab){showMenu(false);retReset();frOpen=false;frSel.clear();frAmt="";retBuy=repFolder=false;repOpen="d";cashShow=capOpen=false;sheet=false;receipt=null;editItem=null;who=null;costView=null;bp="d";sdF="open";sdoc=null;qi=null;qq="";lq="";document.body.style.overflow="";stockF="all";salesR="today";salesI=salesFrom=salesTo=null;qf="today";qfrom=qto=repDay=null;tab=b.dataset.tab;say("");render();preview();scrollTo(0,0)}
   if(b.dataset.void){
     if(b.textContent!=="متأكد؟"){b.textContent="متأكد؟";return}
     const key=Object.keys(months).find(k=>months[k].some(t=>t.id===b.dataset.void));
@@ -2553,7 +2554,7 @@ window.mk={marketers:[],orders:[],state:"load",
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="c054ff1d27",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="3fdec5c0f9",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
