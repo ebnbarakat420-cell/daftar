@@ -2363,12 +2363,13 @@ panel.addEventListener("submit",e=>{
 
 /* ── المسوقين: قراءة طلباتهم ونشر الأسعار لهم ── */
 let mkOn=false,mkPub="";
+const joinParts=L=>{const m=new Map(L.map(o=>[o.id,o]));return L.filter(o=>!o.part).map(o=>o.parts?.length?{...o,pics:[...(o.pics||[]),...o.parts.flatMap(id=>m.get(id)?.pics||[])]}:o)};
 window.mk={marketers:[],orders:[],state:"load",
   uid:()=>current,
   start(){
     if(mkOn||!current)return;mkOn=true;
     const fail=e=>{mk.state=e?.code==="permission-denied"?"rules":"err";mkOn=false;if(tab==="mkt")render()};
-    const got=(key)=>q=>{mk[key]=q.docs.map(d=>({id:d.id,...d.data()}));mk.state="ok";
+    const got=(key)=>q=>{const L=q.docs.map(d=>({id:d.id,...d.data()}));mk[key]=key==="orders"?joinParts(L):L;mk.state="ok";
       if(tab==="mkt"&&!document.activeElement?.matches("input"))render()};
     F.onSnapshot(F.collection(fdb,"shops",current,"marketers"),got("marketers"),fail);
     F.onSnapshot(F.collection(fdb,"shops",current,"orders"),got("orders"),fail);
@@ -2388,7 +2389,7 @@ window.mk={marketers:[],orders:[],state:"load",
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="88851fa675",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="6fd61f04bc",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
