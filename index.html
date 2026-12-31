@@ -1022,20 +1022,21 @@ function addFreight(lines,freight){
   return out;
 }
 /* نقل على فواتير شرا متسجلة خلاص */
-let frOpen=false,frP="today",frDate="",frAmt="";
+let frOpen=false,frP="today",frFrom="",frTo="",frAmt="";
 const frSel=new Map();/* اللي المستخدم علّمه أو شال علامته */
-const frDay=()=>frP==="today"?today():frP==="yest"?shift(today(),-1):frDate||today();
+const frRange=()=>frP==="today"?[today(),today()]:frP==="yest"?[shift(today(),-1),shift(today(),-1)]:[frFrom||today(),frTo||today()];
+const frWhen=()=>{const [a,b]=frRange();return a===b?"يوم "+a:"من "+a+" لحد "+b};
 function freightPanel(){
   const names=Object.fromEntries(calc(tx).all.map(i=>[i.id,i.name])),m=new Map();
   for(const t of tx)if(t.k==="buy"){const k=invOf(t),g=m.get(k)||{no:t.no||noOf("buy",k),d:t.d,L:[],total:0,fr:0,cust:t.cust||""};if(!t.void){g.L.push(t);g.total+=t.total;g.fr+=t.fr||0}m.set(k,g)}
   const L=[...m.values()].filter(g=>g.L.length).reverse(),n=L.reduce((a,g)=>a+g.L.length,0);
   if(!L.length)return "";
   /* متعلّم من الأول، إلا اللي متوزع عليه نقل قبل كده */
-  const on=t=>frSel.has(t.id)?frSel.get(t.id):!t.fr,S=frP==="all"?L:L.filter(g=>g.d===frDay()),sn=S.reduce((a,g)=>a+g.L.length,0);
+  const on=t=>frSel.has(t.id)?frSel.get(t.id):!t.fr,[fa,fb]=frRange(),S=frP==="all"?L:L.filter(g=>g.d>=fa&&g.d<=fb),sn=S.reduce((a,g)=>a+g.L.length,0);
   const box=(cls,v,c)=>`<input type="checkbox" class="${cls}" value="${esc(v)}" ${c?"checked":""} style="width:22px;height:22px;flex:none">`,row="display:flex;gap:10px;align-items:center";
   const chip=(k,t)=>`<button type="button" data-frp="${k}" aria-pressed="${frP===k}">${t}</button>`;
-  return `<button type="button" class="alt scanline" id="frtoggle">🚚 ${frOpen?"قفل توزيع النقل":"توزيع تكلفة النقل على مشتريات متسجلة"}</button>`+(!frOpen?"":`<div id="frbox" class="step" style="margin-bottom:12px"><p style="margin-top:0"><b>وزّع النقل على مشتريات:</b></p><div class="seg" style="grid-template-columns:repeat(4,1fr);gap:6px">${chip("today","اليوم")}${chip("yest","أمس")}${chip("date","تاريخ")}${chip("all","الكل")}</div>${frP==="date"?`<label>التاريخ<input type="date" id="frdate" value="${frDay()}"></label>`:""}`+
-   (!S.length?`<p>مفيش مشتريات ${frP==="all"?"":"يوم "+frDay()}.</p></div>`:`<p><small>${sn} صنف في ${S.length} فاتورة. كلهم متعلّمين، دوس على المربع عشان تشيل أي صنف. اللي متوزع عليه نقل قبل كده مش متعلّم.</small></p><div class="qfind one">${findIn("frfind","دور باسم الصنف")}</div><button type="button" class="alt" id="frall">علّم / شيل الكل</button>`+
+  return `<button type="button" class="alt scanline" id="frtoggle">🚚 ${frOpen?"قفل توزيع النقل":"توزيع تكلفة النقل على مشتريات متسجلة"}</button>`+(!frOpen?"":`<div id="frbox" class="step" style="margin-bottom:12px"><p style="margin-top:0"><b>وزّع النقل على مشتريات:</b></p><div class="seg" style="grid-template-columns:repeat(4,1fr);gap:6px">${chip("today","اليوم")}${chip("yest","أمس")}${chip("date","من - إلى")}${chip("all","الكل")}</div>${frP==="date"?`<div class="grid"><label>من<input type="date" id="frfrom" value="${fa}"></label><label>إلى<input type="date" id="frto" value="${fb}"></label></div>`:""}`+
+   (!S.length?`<p>${frP!=="all"&&fa>fb?"تاريخ البداية بعد تاريخ النهاية":"مفيش مشتريات "+(frP==="all"?"":frWhen())}.</p></div>`:`<p><small>${sn} صنف في ${S.length} فاتورة. كلهم متعلّمين، دوس على المربع عشان تشيل أي صنف. اللي متوزع عليه نقل قبل كده مش متعلّم.</small></p><div class="qfind one">${findIn("frfind","دور باسم الصنف")}</div><button type="button" class="alt" id="frall">علّم / شيل الكل</button>`+
    S.map(g=>`<div class="frg" style="margin-top:14px"><label class="row" style="${row}">${box("frinv","",g.L.every(on))}<span><b>فاتورة ${g.no} · ${money(g.total)} ج.م</b><small style="display:block">${esc(g.d)} · ${g.L.length} صنف${g.cust?" · "+esc(g.cust):""}${g.fr?" · فيها نقل "+money(g.fr):""}</small></span></label>`+
      g.L.map(t=>`<label class="row frl" data-n="${esc(norm(names[t.item]||""))}" style="${row};padding-inline-start:26px">${box("frline",t.id,on(t))}<span>${esc(names[t.item]||"صنف محذوف")}<small style="display:block">${t.qty} قطعة × ${money((t.total-(t.fr||0))/t.qty)}${t.fr?" + نقل "+money(t.fr):""}</small><small class="frnew good" data-id="${esc(t.id)}" style="display:block"></small></span></label>`).join("")+`</div>`).join("")+
    `<p id="frsum" style="position:sticky;bottom:0;background:var(--card);padding:8px 0;font-weight:700"></p><label>مبلغ النقل<input id="afr" inputmode="decimal" value="${esc(frAmt)}"></label><button type="button" id="frsave" class="save">وزّع النقل</button></div>`));
@@ -1051,7 +1052,7 @@ function frCount(){
 const frShown=root=>[...root.querySelectorAll(".frl")].filter(l=>l.style.display!=="none").map(l=>l.querySelector(".frline"));
 document.addEventListener("change",e=>{const c=e.target;if(!c.matches?.(".frinv,.frline"))return;if(c.matches(".frinv"))frShown(c.closest(".frg")).forEach(x=>{x.checked=c.checked;frSel.set(x.value,c.checked)});else frSel.set(c.value,c.checked);frCount()});
 document.addEventListener("input",e=>{if(e.target.id==="afr"){frAmt=e.target.value;frCount()}});
-document.addEventListener("change",e=>{if(e.target.id==="frdate"){frDate=e.target.value;frSel.clear();render()}});
+document.addEventListener("change",e=>{if(e.target.id==="frfrom"||e.target.id==="frto"){if(e.target.id==="frfrom")frFrom=e.target.value;else frTo=e.target.value;frSel.clear();render()}});
 document.addEventListener("input",e=>{if(e.target.id!=="frfind")return;const q=norm(e.target.value);
   document.querySelectorAll(".frg").forEach(g=>{let any=false;g.querySelectorAll(".frl").forEach(l=>{const ok=l.dataset.n.includes(q);l.style.display=ok?"flex":"none";any=any||ok});g.style.display=any?"":"none"})});
 async function saveFreight(){
@@ -2632,7 +2633,7 @@ window.mk={marketers:[],orders:[],state:"load",
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="007e77ec8a",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="81a862c33c",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
