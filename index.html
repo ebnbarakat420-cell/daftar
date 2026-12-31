@@ -142,6 +142,12 @@ body.worker [data-editbuy],body.worker [data-void],body.worker [data-editdiff],b
 .mg{display:flex;flex-direction:column;flex:none;border:1px solid var(--line);border-radius:14px;overflow:hidden}
 nav .mg button{border-radius:0;margin:0;padding:8px 10px;width:100%;justify-content:flex-start;border:0;border-bottom:1px solid var(--line)}
 nav .mg button:last-child{border-bottom:0}
+nav .mg .fhead{font-weight:800}
+.farw{margin-inline-start:auto;font-size:18px;line-height:1;color:var(--gold)}
+.fhead[aria-expanded="true"] .farw{transform:rotate(180deg)}
+.fbody{display:flex;flex-direction:column;flex:none;background:rgba(20,83,60,.05);border-bottom:1px solid var(--line)}
+nav .mg .fbody button{padding-inline-start:30px}
+nav .mg .fbody button:last-child{border-bottom:0}
 nav .mg button i{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:rgba(20,83,60,.1);color:var(--brand);flex:none}
 nav .mg button[aria-current="page"] i{background:rgba(255,255,255,.18);color:var(--on)}
 .mko{border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0;background:var(--card)}.mko small{display:block}.mkh{display:flex;justify-content:space-between}
@@ -153,9 +159,10 @@ nav .mg button[aria-current="page"] i{background:rgba(255,255,255,.18);color:var
 <div id="inv" role="dialog" aria-modal="true" aria-label="الفاتورة" hidden></div>
 <div id="drawer" hidden><nav id="nav"></nav></div>
 <script>
-const ICONS={xrep:"M3 6h6l2 2h10v11H3zM8 16v-3M12 16v-5M16 16v-2",mkt:"M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0M16 4a4 4 0 010 7M18 14a7 7 0 014 7",slow:"M21 13A9 9 0 1111 3a7 7 0 0010 10z",dlv:"M2 6h11v10H2zM13 10h5l4 4v2h-9M6 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z",err:"M12 3l10 18H2zM12 10v5M12 18v.5",close:"M6 3h12v18H6zM9 8h6M9 12h6M9 16l2 2 4-4",lbl:"M4 5v14M7 5v14M11 5v14M14 5v14M17 5v14M20 5v14",staff:"M12 4a4 4 0 100 8 4 4 0 000-8zM4 20c0-4 4-6 8-6s8 2 8 6",jard:"M9 4h6v3H9zM9 5H6v15h12V5h-3M9 14l2 2 4-4",bal:"M12 3v18M5 21h14M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z",quotes:"M6 2h9l4 4v16H6zM15 2v4h4M9 11h7M9 15h7M9 19h4",sup:"M2 7h11v10H2zM13 10h5l4 3v4h-9M6 19h.01M18 19h.01M5 12h5M7.500 9.500v5",best:"M7 4h10v5a5 5 0 01-10 0zM7 6H4a3 3 0 003 4M17 6h3a3 3 0 01-3 4M12 14v4M8 21h8M9 18h6",sales:"M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",store:"M3 21V8l9-5 9 5v13M7 21v-8h10v8M7 17h10",low:"M12 3l10 18H2zM12 10v5M12 18h.01",rep:"M4 20V10M10 20V4M16 20v-7M22 20H2",cap:"M3 7h18v13H3zM3 7l3-3h12l3 3M16 13h2",home:"M3 11l9-8 9 8M5 10v11h14V10",sale:"M3 4h3l2 12h10l3-9H7M9 20h.01M17 20h.01",buy:"M12 3v12M7 10l5 5 5-5M4 21h16",items:"M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10",acc:"M5 3h13v18H5zM9 3v18M12 8h3",cost:"M3 6h18v12H3zM12 9v6M9 12h6",est:"M5 3h14v18H5zM8 7h8M8 12h2M14 12h2M8 16h2M14 16h2",tr:"M2 6h11v10H2zM13 10h5l4 3v3h-9M6 19h.01M18 19h.01",ret:"M9 7L4 12l5 5M4 12h11a5 5 0 010 10",log:"M4 6h16M4 12h16M4 18h10"};
-const TABS=[["home","الملخص"],["close","قفلة اليوم"],["items","فاتورة شراء"],["store","المخزون"],["jard","الجرد"],["err","أصناف فيها أخطاء"],["slow","البضاعة النايمة"],["sale","فاتورة بيع"],["sales","المبيعات"],["quotes","عروض الأسعار"],["best","الأكثر مبيعاً"],["xrep","تقارير تفصيلية"],["acc","الكناش"],["lbl","ملصقات باركود"],["cost","مصروف"],["dlv","رصيد التوصيل"],["est","تسعير"],["tr","حاسبة النقل"],["ret","المرتجع"],["log","السجل"],["sup","فروق المورد"],["mkt","المسوقين"],["low","النواقص"],["rep","التقارير"],["cap","رأس المال"],["bal","الميزان"],["staff","العمال"]];
-const MENU=[["كل يوم",["home","sale","sales","cost","close"]],["البضاعة",["items","store","jard","low","slow","err","ret","lbl"]],["الزباين والموردين",["mkt","acc","quotes","dlv","sup"]],["الفلوس والتقارير",["xrep","cap","rep","bal","best","log"]],["أدوات",["est","tr","staff"]]];
+const ICONS={set:"M12 15a3 3 0 100-6 3 3 0 000 6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2",fold:"M3 6h6l2 2h10v11H3z",xrep:"M3 6h6l2 2h10v11H3zM8 16v-3M12 16v-5M16 16v-2",mkt:"M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0M16 4a4 4 0 010 7M18 14a7 7 0 014 7",slow:"M21 13A9 9 0 1111 3a7 7 0 0010 10z",dlv:"M2 6h11v10H2zM13 10h5l4 4v2h-9M6 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z",err:"M12 3l10 18H2zM12 10v5M12 18v.5",close:"M6 3h12v18H6zM9 8h6M9 12h6M9 16l2 2 4-4",lbl:"M4 5v14M7 5v14M11 5v14M14 5v14M17 5v14M20 5v14",staff:"M12 4a4 4 0 100 8 4 4 0 000-8zM4 20c0-4 4-6 8-6s8 2 8 6",jard:"M9 4h6v3H9zM9 5H6v15h12V5h-3M9 14l2 2 4-4",bal:"M12 3v18M5 21h14M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z",quotes:"M6 2h9l4 4v16H6zM15 2v4h4M9 11h7M9 15h7M9 19h4",sup:"M2 7h11v10H2zM13 10h5l4 3v4h-9M6 19h.01M18 19h.01M5 12h5M7.500 9.500v5",best:"M7 4h10v5a5 5 0 01-10 0zM7 6H4a3 3 0 003 4M17 6h3a3 3 0 01-3 4M12 14v4M8 21h8M9 18h6",sales:"M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",store:"M3 21V8l9-5 9 5v13M7 21v-8h10v8M7 17h10",low:"M12 3l10 18H2zM12 10v5M12 18h.01",rep:"M4 20V10M10 20V4M16 20v-7M22 20H2",cap:"M3 7h18v13H3zM3 7l3-3h12l3 3M16 13h2",home:"M3 11l9-8 9 8M5 10v11h14V10",sale:"M3 4h3l2 12h10l3-9H7M9 20h.01M17 20h.01",buy:"M12 3v12M7 10l5 5 5-5M4 21h16",items:"M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10",acc:"M5 3h13v18H5zM9 3v18M12 8h3",cost:"M3 6h18v12H3zM12 9v6M9 12h6",est:"M5 3h14v18H5zM8 7h8M8 12h2M14 12h2M8 16h2M14 16h2",tr:"M2 6h11v10H2zM13 10h5l4 3v3h-9M6 19h.01M18 19h.01",ret:"M9 7L4 12l5 5M4 12h11a5 5 0 010 10",log:"M4 6h16M4 12h16M4 18h10"};
+const TABS=[["home","الملخص"],["close","قفلة اليوم"],["items","فاتورة شراء"],["store","المخزون"],["jard","الجرد"],["err","أصناف فيها أخطاء"],["slow","البضاعة النايمة"],["sale","فاتورة بيع"],["sales","المبيعات"],["quotes","عروض الأسعار"],["best","الأكثر مبيعاً"],["xrep","تقارير تفصيلية"],["acc","الكناش"],["lbl","ملصقات باركود"],["cost","مصروف"],["dlv","رصيد التوصيل"],["est","حاسبة التسعير"],["tr","حاسبة النقل"],["ret","المرتجع"],["log","السجل"],["sup","فروق المورد"],["mkt","المسوقين"],["low","النواقص"],["rep","التقرير العام"],["cap","رأس المال"],["bal","الميزان"],["staff","العمال"],["set","الإعدادات"]];
+const MENU=[["كل يوم",["home","sale","items","cost","close"]],["الفولدرات",[{id:"fsales",t:"المبيعات",k:["sales","ret","quotes"]},{id:"fstock",t:"المخزون",k:["store","jard","low","slow","err"]},{id:"frep",t:"التقارير",k:["rep","xrep","best"]},{id:"fmoney",t:"الفلوس",k:["cap","bal"]}]],["باقي الصفحات",["mkt","acc","sup","dlv","lbl","staff","log","est","set"]]];
+const openF={};
 let retBuy=false,custOpen={},repFolder=false,repOpen="d",repFrom=null,repTo=null,repMonth=null,cashShow=false,capOpen=false,sheet=false,cart=[],cust={name:"",phone:"",note:""},receipt=null,repDay=null,editItem=null,cashView=false,edit=false,side="c",who=null,qmode=null,tab=(()=>{try{const t=sessionStorage.getItem("qasr-tab");return TABS.some(x=>x[0]===t)?t:"home"}catch(_){return "home"}})(),tx=[],ready=false,store=null,busy=false,months={};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1903,7 +1910,7 @@ async function backupNow(){
     if(navigator.canShare?.({files:[f]})){await navigator.share({files:[f],title:"نسخة احتياطية"});bkDone();render();return say("النسخة اتبعتت ✓")}}
   catch(e){if(e?.name==="AbortError")return}
   try{await navigator.clipboard.writeText(json);bkDone();render();say("النسخة اتنسخت ✓ الصقها في واتساب لنفسك")}
-  catch(_){tab="log";render();const a=$("dump");if(a){a.value=json;a.hidden=false;a.select()}say("انسخ النص اللي ظهر وابعته لنفسك")}
+  catch(_){tab="set";render();const a=$("dump");if(a){a.value=json;a.hidden=false;a.select()}say("انسخ النص اللي ظهر وابعته لنفسك")}
 }
 
 /* ── ملصقات الباركود (Code 128) ── */
@@ -2170,7 +2177,7 @@ function balView(c){
   <h3>الخزينة فيها إيه</h3>${rows(Object.entries(c.s.cf))}<div class="row"><div><b>اللي في الخزينة</b></div><b>${money(c.s.cash)}</b></div>
   <h3>فلوسك جت منين</h3>${rows(b.from)}<div class="row"><div><b>المجموع</b></div><b>${money(b.A)}</b></div>
   <h3>فلوسك فين دلوقتي</h3>${rows(b.now)}<div class="row"><div><b>المجموع</b></div><b>${money(b.B)}</b></div>
-  <h3>عد الخزينة</h3><form data-k="x"><p><small>عد الفلوس اللي معاك واكتبها. أي عجز أو زيادة هيتسجل لوحده.</small></p>${inp("realcash","الفلوس اللي معاك دلوقتي","number")}<button type="button" class="save" id="docount">سجل العد</button></form>`;
+  <p><button type="button" class="alt" data-tab="close">عد الخزينة من «قفلة اليوم»</button></p>`;
 }
 async function countCash(){
   const raw=$("realcash").value,v=Number(raw);if(raw===""||!(v>=0))return say("اكتب الفلوس اللي معاك");
@@ -2221,8 +2228,10 @@ function render(){
   if(isWorker()&&!WORK.includes(tab))tab="sale";
   document.body.classList.toggle("worker",isWorker());
   try{sessionStorage.setItem("qasr-tab",tab)}catch(_){} /* التحديث يفضل على نفس الصفحة */
-  const names=Object.fromEntries(TABS),mi=k=>`<button type="button" data-tab="${k}" ${k===tab?'aria-current="page"':''}><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[k]}"/></svg></i>${names[k]}</button>`;
-  const navH="<strong>"+esc(SHOP.name)+"</strong>"+MENU.map(([g,ks])=>{const l=ks.filter(k=>!isWorker()||WORK.includes(k));return l.length?`<small class="mgh">${g}</small><div class="mg">${l.map(mi).join("")}</div>`:""}).join(""),nv=$("nav");
+  const names=Object.fromEntries(TABS),mi=k=>`<button type="button" data-tab="${k}" ${k===tab||(k==="est"&&tab==="tr")?'aria-current="page"':''}><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[k]}"/></svg></i>${names[k]}</button>`;
+  const can=k=>!isWorker()||WORK.includes(k),folder=f=>{const l=f.k.filter(can);if(!l.length)return "";const op=openF[f.id]??l.includes(tab);
+    return `<button type="button" class="fhead" data-fold="${f.id}" aria-expanded="${op}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS.fold}"/></svg></i>${f.t}<span class="farw">⌄</span></button><div class="fbody"${op?"":" hidden"}>${l.map(mi).join("")}</div>`};
+  const navH="<strong>"+esc(SHOP.name)+"</strong>"+MENU.map(([g,ks])=>{const h=ks.map(k=>typeof k==="string"?can(k)?mi(k):"":folder(k)).join("");return h?`<small class="mgh">${g}</small><div class="mg">${h}</div>`:""}).join(""),nv=$("nav");
   /* نبني القايمة بس لو اتغيرت، ونرجّع خانات الحساب مكانها */
   if(nv.dataset.h!==navH){const ex=$("extras"),y=nv.scrollTop;nv.dataset.h=navH;nv.innerHTML=navH;if(ex)nv.appendChild(ex);nv.scrollTop=y}
   const {items,all,parties,book,s}=calc(tx),stock=items.reduce((a,i)=>a+i.v,0);let h="";
@@ -2231,7 +2240,7 @@ function render(){
     h=`${bkLate()?`<p><button type="button" class="save" id="bknow">⚠️ خد نسخة احتياطية دلوقتي</button></p>`:""}<div class="grid"><button type="button" class="stat peek" id="peek" aria-pressed="${cashShow}"><small>الخزينة · ${cashShow?"إخفاء":"إظهار"}</small><b>${cashShow?money(s.cash):"••••••"}</b></button><div class="stat"><small>رأس المال</small><b>${cashShow?money(s.capital):"••••••"}</b></div>${stat("مبيعات الشهر",money(s.msales))}${stat("مجمل ربح الشهر",money(s.mprofit))}${stat("مصروفات الشهر",money(s.exp))}<button type="button" class="stat peek" id="godiff"><small>زيادة وعجز الشهر · دوس</small><b class="good">زيادة ${money(diffSums(s.dl).up)}</b><b class="low">عجز ${money(diffSums(s.dl).down)}</b></button>${stat("صافي ربح الشهر",money(s.mprofit-s.exp+s.mdiff))}${stat("بضاعة بالتكلفة",money(stock))}${stat("ليك (الكناش)",money(owed(parties,1)))}${stat("عليك (الكناش)",money(owed(parties,-1)))}</div>`;
     if(items.length){const ok=balance(calc(tx)).ok;h+=`<button type="button" id="gobal" class="verdict ${ok?"ok":"no"}" style="margin-top:10px">${ok?"✓ الحسابات مظبوطة":"✕ فيه مشكلة في الحسابات، دوس هنا"}</button>`}
     if(needsClean())h+=`<p><button type="button" id="cleanold">نضّف التعديلات القديمة</button></p>`;
-    if(!items.length)h+=`<p>ابدأ من تحت: سجّل رأس المال من «رأس المال» في القايمة ⋮، وضيف أول صنف من «فاتورة شراء»، بالكمية وسعر الشراء، وبعدها «فاتورة بيع».</p>`;
+    if(!items.length)h+=`<p>ابدأ من تحت: سجّل رأس المال من القايمة ⋮ ← «الفلوس» ← «رأس المال»، وضيف أول صنف من «فاتورة شراء»، بالكمية وسعر الشراء، وبعدها «فاتورة بيع».</p>`;
     if(low.length)h+=`<h2>أصناف قربت تخلص</h2>`+low.map(i=>`<div class="row"><div>${esc(full(i))}</div><b class="low">${i.q}</b></div>`).join("");
   }
   if(tab==="bal")h=balView(calc(tx));
@@ -2266,13 +2275,16 @@ function render(){
   if(tab==="xrep"){h=xView(s,all);setTimeout(xFilter)}
   if(tab==="cost")h=costForm();
   if(tab==="log"){
-    h=`<h2>آخر الحركات</h2><div class="qfind one">${findIn("findlog","ابحث باسم الصنف أو الكود أو رقم الفاتورة",lq)}</div><div id="loglist">${logList(all,parties)}</div>`+
-      `<div class="adm"><h2>نسخة احتياطية</h2><button id="copy">نسخ كل البيانات</button><textarea id="dump" rows="4" hidden readonly></textarea><button type="button" class="alt" id="hidedump" hidden>إخفاء</button>
+    h=`<h2>آخر الحركات</h2><div class="qfind one">${findIn("findlog","ابحث باسم الصنف أو الكود أو رقم الفاتورة",lq)}</div><div id="loglist">${logList(all,parties)}</div>`;
+  }
+  if(tab==="set"){
+    h=`<h2>الإعدادات</h2><div class="adm"><h2>نسخة احتياطية</h2><button id="copy">نسخ كل البيانات</button><textarea id="dump" rows="4" hidden readonly></textarea><button type="button" class="alt" id="hidedump" hidden>إخفاء</button>
       <h2>استرجاع نسخة</h2><form data-k="x"><label>أو اختار ملف النسخة<input type="file" id="restorefile" accept=".txt,.json,text/plain"></label><label>الصق النسخة هنا<textarea id="restore" rows="4" dir="ltr"></textarea></label><button type="button" id="dorestore">استرجاع</button></form><p><small>بيرجّع الحركات الناقصة بس، ومبيمسحش حاجة من الموجود.</small></p><h2>ابدأ من الأول</h2><button type="button" class="alt" id="wipeall">امسح كل البيانات</button><p><small>بيمسح الأصناف والفواتير والعملاء ورأس المال. اسم المحل والإيميل والرقم السري بيفضلوا.</small></p></div>`;
   }
   if(tab==="acc")h=accView(parties,book);
-  if(tab==="est")h=estView();
-  if(tab==="tr")h=trView();
+  const calcSeg=`<div class="seg">${[["est","البضاعة الجاية"],["tr","نقل العربية"]].map(([k,t])=>`<button type="button" data-tab="${k}" aria-pressed="${tab===k}">${t}</button>`).join("")}</div>`;
+  if(tab==="est")h=calcSeg+estView();
+  if(tab==="tr")h=calcSeg+trView();
   $("view").innerHTML=h;
   sheetRender(items);
   /* من السجل الفاتورة بتتفتح فوق الصفحة من غير ما تنقلك */
@@ -2288,6 +2300,7 @@ document.addEventListener("change",e=>{const t=e.target;if(t.id==="smode")setMod
   if(t.id==="bpay"){payState("buy").credit=t.value==="1";draft();const y=scrollY;render();scrollTo(0,y)}
   if(t.id==="spay"){payState("sale").credit=t.value==="1";draft();const y=scrollY;render();preview();scrollTo(0,y)}});
 const priced=()=>tab==="sale"||(tab==="ret"&&!retBuy);
+document.addEventListener("click",e=>{const b=e.target.closest("button[data-fold]");if(!b)return;const body=b.nextElementSibling,op=body.hidden;openF[b.dataset.fold]=op;body.hidden=!op;b.setAttribute("aria-expanded",op)});
 function showMenu(open){$("drawer").hidden=!open;$("menu").setAttribute("aria-expanded",open)}
 document.addEventListener("click",e=>{if(e.target.id==="drawer")showMenu(false);if(e.target.id==="invimg")zoomInvoice()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")showMenu(false)});
@@ -2633,7 +2646,7 @@ window.mk={marketers:[],orders:[],state:"load",
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="81a862c33c",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="4eef0ee45b",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
