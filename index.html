@@ -101,6 +101,7 @@ label.check{display:flex;align-items:center;gap:10px;color:var(--ink);font-weigh
 .gr .tot{display:grid;place-items:center;border-inline-start:1px solid var(--line);font-weight:700;font-size:.85rem;font-variant-numeric:tabular-nums;overflow:hidden}.gr button{padding:0;border-radius:0;background:transparent;color:var(--bad);border-inline-start:1px solid var(--line)}
 #ask{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:20px}#ask>div{background:var(--card);border:2px solid var(--gold);border-radius:14px;padding:18px;width:100%;max-width:340px;text-align:center}#ask p{margin:0 0 14px;font-weight:700;font-size:1.05rem}
 #ibody{display:grid;gap:10px}.ir{border:2px solid var(--line);border-radius:10px;padding:8px;background:var(--bg);display:grid;gap:8px}
+.i4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;align-items:end}.i4 label{font-size:.72rem;text-align:center;white-space:nowrap}.i4 input{padding:8px 2px}
 .ihead{display:flex;justify-content:space-between;align-items:center;color:var(--brand)}.ihead button{width:auto;padding:2px 10px;background:transparent;color:var(--bad);border:1px solid var(--line)}
 .ir label{min-width:0;font-size:.8rem;color:var(--ink);font-weight:700}.ir input{padding:8px 6px;text-align:center}.ir input[data-c="name"]{text-align:right}.ir input.wrong{border:2px solid var(--bad);color:var(--bad)}
 .i3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.i3.b{grid-template-columns:1fr 1.7fr 1fr}
@@ -114,7 +115,7 @@ label.check{display:flex;align-items:center;gap:10px;color:var(--ink);font-weigh
 button.qbtn{margin-top:8px}
 .qacts{display:flex;gap:5px;margin-bottom:10px}.qacts button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 1px;font-size:.72rem;font-weight:700;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px}.qacts button.danger{color:var(--bad)}
 .qfind{margin-top:10px;display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:8px;margin-bottom:10px}.qfind select,.qfind input{margin:0;min-width:0;width:100%;font-weight:700;font-size:.85rem}.qfind.one{grid-template-columns:1fr}.qfind.three{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) 48px}.qfind.three button{width:48px;padding:0;display:grid;place-items:center}.qpager button{padding-top:4px;padding-bottom:4px}
-.inote{margin:0;font-size:.8rem;color:var(--mute)}.inote.bad{color:var(--bad);font-weight:700}.inote[hidden],.iline:empty{display:none}.iline{margin:0;font-weight:700;text-align:left}
+.inote{margin:0;font-size:.8rem;color:var(--mute)}.inote.bad{color:var(--bad);font-weight:700}.inote[hidden],.iline:empty{display:none}.iline{margin:0;font-weight:700;text-align:left;font-size:.8rem}
 .row.lg{border:1px solid var(--line);border-inline-start:6px solid var(--tc,var(--brand));border-radius:10px;background:var(--card);padding:10px;margin-bottom:10px}
 .lg .tag{display:inline-block;background:var(--tc,var(--brand));color:#fff;border-radius:6px;padding:0 10px;font-size:.8rem;margin-inline-end:8px}
 .lg .eff{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:2px}.row.lg{flex-wrap:wrap;justify-content:flex-start}.row.lg>div{flex:1 0 100%}
@@ -930,17 +931,16 @@ let igrid=[],igridFor=null;
 const emptyI=()=>({name:"",whole:"",wmin:"",price:"",qty:"",cost:"",min:"",bar:"",code:"",open:false});
 const usedRow=r=>["name","price","whole","qty","cost","bar","code"].some(k=>String(r[k]).trim()!=="");
 const iBox=(k,label,v,extra='inputmode="decimal"')=>`<label>${label}<input data-c="${k}" value="${esc(v)}" ${extra}></label>`;
-const iRow=(r,i)=>`<div class="ir" data-i="${i}"><div class="ihead"><strong>صنف ${i+1}</strong><button type="button" data-idel="${i}">✕ مسح</button></div>${iBox("name","اسم الصنف",r.name,'list="itemnames" maxlength="60" autocomplete="off"')}<div class="imatch" hidden></div><div class="i2">${iBox("qty","الكمية",r.qty)}${iBox("cost","سعر الشراء",r.cost)}</div><div class="i2">${iBox("price","سعر البيع قطاعي",r.price)}${iBox("whole","سعر البيع جملة",r.whole,'inputmode="decimal" placeholder="اختياري"')}</div><div class="i2">${iBox("wmin","الجملة من كام قطعة",r.wmin,'inputmode="decimal" placeholder="اختياري"')}${iBox("min","نبهني عند",r.min,'inputmode="decimal" placeholder="0"')}</div><div class="i2">${iBox("bar","الباركود",r.bar,'maxlength="40" placeholder="اختياري"')}${iBox("code","الكود",r.code,'maxlength="20" placeholder="تلقائي"')}</div><p class="inote" hidden></p><p class="iline"></p></div>`;
+const iRow=(r,i)=>`<div class="ir" data-i="${i}"><div class="ihead"><strong>صنف ${i+1}</strong><button type="button" data-idel="${i}" aria-label="مسح الصنف">✕</button></div>${iBox("name","اسم الصنف",r.name,'list="itemnames" maxlength="60" autocomplete="off"')}<div class="imatch" hidden></div><div class="i4">${iBox("qty","الكمية",r.qty)}${iBox("cost","الشراء",r.cost)}${iBox("price","قطاعي",r.price)}${iBox("whole","جملة",r.whole)}</div><div class="i4">${iBox("wmin","جملة من",r.wmin)}${iBox("min","نبهني عند",r.min,'inputmode="decimal" placeholder="0"')}${iBox("bar","الباركود",r.bar,'maxlength="40"')}${iBox("code","الكود",r.code,'maxlength="20" placeholder="تلقائي"')}</div><p class="inote" hidden></p><p class="iline"></p></div>`;
 function newItemsForm(){
   if(igridFor!==icart){igrid=icart.map(l=>{const r=emptyI();for(const k in r)if(l[k]!==undefined&&k!=="open")r[k]=String(l[k]);return r});igridFor=icart}
   if(!igrid.length||usedRow(igrid[igrid.length-1]))igrid.push(emptyI());
   setTimeout(syncItems);
-  return `<div class="invhead"><div><h2>فاتورة شراء</h2><small>${today()}</small></div><span class="invno">رقم ${nextNo("buy")}</span></div><form data-k="item"><button type="button" class="alt scanline" data-scan="new">${BARS}<span>امسح الباركود</span></button>
+  if(!isEdit("buy"))bsup.freight="";/* النقل بيتوزع من «المخزون» */
+  return `<div class="invhead"><div><h2>فاتورة شراء</h2><small>${today()}</small></div><span class="invno">رقم ${nextNo("buy")}</span></div><form data-k="item"><div class="stools"><select id="bpay" aria-label="كاش أو آجل"><option value="0">كاش</option><option value="1" ${payState("buy").credit?"selected":""}>آجل</option></select>${iconBtn("new")}</div>${payBox("buy",true)}
   <div id="ibody">${igrid.map(iRow).join("")}</div>
   <datalist id="itemnames">${calc(tx).items.map(i=>`<option value="${esc(i.name)}">متاح ${i.q}</option>`).join("")}</datalist>
-  <label>نقل وتحميل الفاتورة كلها (لو فيه)<input id="gfreight" inputmode="decimal" value="${esc(bsup.freight||"")}" placeholder="0"></label>
   <div id="itotal" class="totalbar" aria-live="polite"></div>
-  ${payBox("buy")}<p><small>الكاش بيتخصم من الخزينة، والآجل بيتسجل على حساب المورد. اكتب اسم صنف موجود عشان تزود كميته.</small></p>
   <button class="save">حفظ فاتورة الشراء</button></form>`;
 }
 /* توزيع النقل على سطور الشرا بنسبة قيمتها (النقل مدفوع كاش) */
@@ -2212,6 +2212,7 @@ function render(){
 const saleDisc=()=>{const v=r2(Number(digits(cust.disc||""))||0);return v>0&&v<cartSum()?v:0};
 document.addEventListener("input",e=>{if(e.target.id==="sdisc"){cust.disc=e.target.value;draft();preview()}});
 document.addEventListener("change",e=>{const t=e.target;if(t.id==="smode")setMode(t.value);
+  if(t.id==="bpay"){payState("buy").credit=t.value==="1";draft();const y=scrollY;render();scrollTo(0,y)}
   if(t.id==="spay"){payState("sale").credit=t.value==="1";draft();const y=scrollY;render();preview();scrollTo(0,y)}});
 const priced=()=>tab==="sale"||(tab==="ret"&&!retBuy);
 function showMenu(open){$("drawer").hidden=!open;$("menu").setAttribute("aria-expanded",open)}
@@ -2559,7 +2560,7 @@ window.mk={marketers:[],orders:[],state:"load",
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="e86caa7b43",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="fadbb9fd32",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
