@@ -831,9 +831,9 @@ async function saveQuote(){
 }
 function quoteReceipt(id){
   const q=quotes().find(t=>t.id===id);if(!q)return null;
-  const rows=q.lines.map(l=>({code:l.code,name:l.name+(l.w?" (جملة)":""),qty:l.qty,price:l.price,total:r2(l.qty*l.price)}));
-  const r={quote:true,id,no:q.no,d:q.d,name:q.cust||"",phone:q.phone||"",rows,total:q.total};
-  r.text=[SHOP.name,`عرض سعر رقم ${r.no} - ${r.d}`,r.name?"العميل: "+r.name:"",...rows.map(l=>`${l.name}: ${l.qty} × ${money(l.price)} = ${money(l.total)}`),`الإجمالي: ${money(r.total)} ج.م`].filter(Boolean).join("\n");
+  const rows=q.lines.map(l=>({code:l.code,name:l.name,qty:l.qty,price:l.price,total:r2(l.qty*l.price)}));
+  const r={quote:true,w:q.lines.some(l=>l.w),id,no:q.no,d:q.d,name:q.cust||"",phone:q.phone||"",rows,total:q.total};
+  r.text=[SHOP.name,`عرض سعر${r.w?" جملة":""} رقم ${r.no} - ${r.d}`,r.name?"العميل: "+r.name:"",...rows.map(l=>`${l.name}: ${l.qty} × ${money(l.price)} = ${money(l.total)}`),`الإجمالي: ${money(r.total)} ج.م`].filter(Boolean).join("\n");
   return r;
 }
 function quoteDoc(){
@@ -1294,10 +1294,11 @@ function makeReceipt(inv){
   const recs=tx.filter(t=>!t.void&&t.k==="sale"&&invOf(t)===inv);
   if(!recs.length)return null;
   const f=recs[0],all=Object.fromEntries(calc(tx).all.map(i=>[i.id,i]));
-  const rows=recs.map(t=>isDeliv(all[t.item])?{code:"",name:"خدمة التوصيل",qty:1,price:t.total,total:t.total}:({code:all[t.item]?.code||"",name:(all[t.item]?.name||"صنف")+(t.w?" (جملة)":""),qty:t.qty,price:r2((t.total+(t.disc||0))/t.qty),total:r2(t.total+(t.disc||0))}));
+  const rows=recs.map(t=>isDeliv(all[t.item])?{code:"",name:"خدمة التوصيل",qty:1,price:t.total,total:t.total}:({code:all[t.item]?.code||"",name:all[t.item]?.name||"صنف",qty:t.qty,price:r2((t.total+(t.disc||0))/t.qty),total:r2(t.total+(t.disc||0))}));
   const r={inv,no:f.no||noOf("sale",inv),d:f.d,name:f.cust||"",phone:f.phone||"",rows,disc:r2(recs.reduce((a,t)=>a+(t.disc||0),0)),total:r2(recs.reduce((a,t)=>a+t.total,0))};
   if(recs.some(t=>t.paid!==undefined&&t.paid<t.total))r.paid=r2(recs.reduce((a,t)=>a+(t.paid??t.total),0));
-  r.text=[SHOP.name,`فاتورة رقم ${r.no} - ${r.d}`,r.name?"العميل: "+r.name:"",...rows.map(l=>`${l.name}${l.code?" (كود "+l.code+")":""}: ${l.qty} × ${money(l.price)} = ${money(l.total)}`),r.disc?`الخصم: ${money(r.disc)} ج.م`:"",`الإجمالي: ${money(r.total)} ج.م`,r.paid!==undefined?`المدفوع: ${money(r.paid)} · الباقي: ${money(r.total-r.paid)} ج.م`:"","شكراً لتعاملك معنا"].filter(Boolean).join("\n");
+  r.w=recs.some(t=>t.w);
+  r.text=[SHOP.name,`فاتورة${r.w?" جملة":""} رقم ${r.no} - ${r.d}`,r.name?"العميل: "+r.name:"",...rows.map(l=>`${l.name}${l.code?" (كود "+l.code+")":""}: ${l.qty} × ${money(l.price)} = ${money(l.total)}`),r.disc?`الخصم: ${money(r.disc)} ج.م`:"",`الإجمالي: ${money(r.total)} ج.م`,r.paid!==undefined?`المدفوع: ${money(r.paid)} · الباقي: ${money(r.total-r.paid)} ج.م`:"","شكراً لتعاملك معنا"].filter(Boolean).join("\n");
   return r;
 }
 /* خصم على فاتورة متسجلة: الرقم هو إجمالي الخصم على الفاتورة كلها */
@@ -1344,7 +1345,7 @@ function drawInvoice(r){
   const text=(t,x,y,px,color,b,align="center",max)=>{font(px,b);g.fillStyle=color;g.textAlign=align;g.fillText(t,x,y,max)};
   box(0,0,W,H,"#ffffff");box(0,0,W,170,"#14533c");box(0,170,W,8,"#a9842f");
   text(SHOP.name,W/2,70,62,"#ffffff",true);text([SHOP.activity,SHOP.phone].filter(Boolean).join(" · "),W/2,135,30,"#f1e3b6");
-  text(`${r.quote?"عرض سعر":"فاتورة بيع"} رقم ${r.no}`,W-M,225,40,"#1c2a23",true,"right");text(`التاريخ: ${r.d}`,M,225,32,"#555555",false,"left");
+  text(`${r.quote?"عرض سعر":"فاتورة بيع"}${r.w?" جملة":""} رقم ${r.no}`,W-M,225,40,"#1c2a23",true,"right");text(`التاريخ: ${r.d}`,M,225,32,"#555555",false,"left");
   if(r.name||r.phone)text(["العميل: "+(r.name||"—"),r.phone].filter(Boolean).join("   "),W-M,285,34,"#1c2a23",false,"right",W-2*M);
   let y=headH;
   const xs=[];let right=W-M;for(const [,w] of cols){xs.push([right-w,w]);right-=w}
@@ -2646,7 +2647,7 @@ window.mk={marketers:[],orders:[],state:"load",
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="a96740fe23",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="e5b237870e",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
