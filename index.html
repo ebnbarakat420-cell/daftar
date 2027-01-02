@@ -94,6 +94,7 @@ label.check{display:flex;align-items:center;gap:10px;color:var(--ink);font-weigh
 .stools{display:flex;gap:8px;margin:10px 0}.stools select{flex:1;min-width:0;margin:0;font-weight:700;text-align:center;border:2px solid var(--brand)}.stools button{width:56px;flex:none;margin:0;display:grid;place-items:center}
 .sdisc{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0;font-weight:700}.sdisc input{width:130px;flex:none;margin:0;text-align:center}
 .gr input[readonly]{opacity:.5}button.qbtn{background:none;border:0;text-decoration:underline;font-size:.9rem;padding:8px}
+.pt{font-style:normal;font-size:.75rem;border:1px solid var(--brand);color:var(--brand);border-radius:99px;padding:1px 10px;margin-inline-start:6px}.pt.cr{border-color:var(--bad);color:var(--bad)}
 .xwrap{overflow:auto;max-height:65vh;border:1px solid var(--line);border-radius:10px;background:var(--card)}.xt{border-collapse:collapse;font-size:.82rem;width:100%}.xt th,.xt td{padding:8px 9px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:center}.xt th{background:var(--brand);color:var(--on);position:sticky;top:0;z-index:2}.xt td:first-child{position:sticky;right:0;background:var(--card);text-align:right;white-space:normal;min-width:110px;max-width:140px;font-weight:700}.xt th:first-child{right:0;z-index:3}.xt tfoot td{position:sticky;bottom:0;background:var(--bg);font-weight:700;border-top:2px solid var(--brand)}.xt tfoot td:first-child{background:var(--bg);z-index:1}#print .xt{font-size:8pt}#print .xt td,#print .xt th{position:static;border:1px solid #999;background:none;color:#000;white-space:normal;min-width:0}
 .scanline{display:flex;align-items:center;justify-content:center;gap:10px;padding:6px}
 .sheetgrid{margin:0 -8px;border:1px solid var(--line);border-radius:8px;overflow:hidden}.gr{display:grid;grid-template-columns:minmax(0,1fr) 44px 54px 62px 28px;border-top:1px solid var(--line);align-items:stretch}
@@ -208,8 +209,8 @@ function calc(list){
     if(t.k==="open"&&it){it.q=r2(it.q+t.qty);it.v=r2(it.v+t.total);it.u=it.v/it.q;s.stock0+=t.total}
     if(t.k==="recost"){if(it){const v0=it.v;it.u=t.cost;it.v=r2(it.q*t.cost);diff(t.d,it.v-v0)}continue}
     if(t.k==="buy"&&it){it.q+=t.qty;it.v=r2(it.v+t.total);it.u=it.v/it.q;s.cash-=paid;if(!p)s.lost-=t.total-paid;day(t.d).buy+=t.total;if(p&&t.total>paid)move("شراء آجل",paid-t.total,false)}
-    if(t.k==="sale"&&it){ if(t.qty>it.q+1e-9){bad=true;s.skipped++;continue}
-      const c=t.qty>=it.q?it.v:r2(it.v*t.qty/it.q);it.q=r2(it.q-t.qty);it.v=r2(it.v-c);s.cash+=paid;if(!p)s.lost+=t.total-paid;if(p&&t.total>paid)move("بيع آجل",t.total-paid,false);
+    if(t.k==="sale"&&it){ const free=isDeliv(it); if(!free&&t.qty>it.q+1e-9){bad=true;s.skipped++;continue}
+      const c=t.qty>=it.q?it.v:r2(it.v*t.qty/it.q);it.q=r2(it.q-t.qty);if(free&&it.q<0)it.q=0;it.v=r2(it.v-c);s.cash+=paid;if(!p)s.lost+=t.total-paid;if(p&&t.total>paid)move("بيع آجل",t.total-paid,false);
       const y=day(t.d);y.sales+=t.total;y.profit+=t.total-c;y.inv.add(t.inv||t.id);y.items[t.item]=(y.items[t.item]||0)+t.qty;tally(y,t.item,t.qty,t.total,t.total-c,t.w?t.qty:0);
       if(cur){s.msales+=t.total;s.mprofit+=t.total-c} }
   }
@@ -258,7 +259,7 @@ const unitCost=i=>i.q?i.v/i.q:(i.u||0);
 const isLoss=i=>unitCost(i)>0&&(i.price<unitCost(i)-.005||(i.whole>0&&i.whole<unitCost(i)-.005));
 let stockF="all";
 function stockView(items){
-  const loss=items.filter(isLoss),low=items.filter(i=>i.q<=i.min),list=stockF==="loss"?loss:stockF==="low"?low:items;
+  const loss=items.filter(isLoss),low=items.filter(i=>i.q<=i.min&&!isDeliv(i)),list=stockF==="loss"?loss:stockF==="low"?low:items;
   const pieces=r2(items.reduce((a,i)=>a+i.q,0)),value=r2(items.reduce((a,i)=>a+i.v,0));
   let h=`<div class="invhead"><h2>المخزون</h2></div><div class="sum"><span><small>أصناف</small>${items.length}</span><span><small>قطع</small>${pieces}</span><span><small>قيمة بالتكلفة</small>${money(value)}</span></div>`;
   if(!items.length)return h+"<p>لسه مفيش أصناف. ضيفها من «فاتورة شراء».</p>";
@@ -899,7 +900,7 @@ const invOf=t=>t.inv||t.id;
 const noOf=(kind,inv)=>[...new Set(tx.filter(t=>t.k===kind).map(invOf))].indexOf(inv)+1;
 const isEdit=kind=>editing&&editing.kind===kind;
 const oldLines=()=>editing?tx.filter(t=>!t.void&&t.k===editing.kind&&invOf(t)===editing.inv):[];
-const avail=it=>r2(it.q+(isEdit("sale")?oldLines().reduce((a,t)=>a+(t.item===it.id?t.qty:0),0):0));
+const avail=it=>isDeliv(it)?1e9:r2(it.q+(isEdit("sale")?oldLines().reduce((a,t)=>a+(t.item===it.id?t.qty:0),0):0));
 const qtyPrice=(label,extra="")=>`<div class="qp"><label>الكمية<span class="step-q"><button type="button" data-q="1" aria-label="زود واحد">+</button><input name="qty" id="f-qty" type="number" step="any" min="0" inputmode="decimal"><button type="button" data-q="-1" aria-label="نقص واحد">−</button></span></label>${field("price",label,"number",extra)}</div>`;
 const totalBar=`<div id="total" class="totalbar" aria-live="polite"></div>`;
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!b.dataset.q)return;const q=$("f-qty");q.value=Math.max(0,r2((Number(q.value)||0)+Number(b.dataset.q)))||"";preview()});
@@ -1136,7 +1137,7 @@ function scanItem(code){
 const toBar=v=>digits(String(v||"")).replace(/\s/g,"");
 const barTaken=(bar,skip)=>calc(tx).items.some(i=>i.id!==skip&&i.bar===bar);
 const scanBtn=k=>`<button type="button" class="alt" data-scan="${k}">📷 امسح الباركود بالكاميرا</button>`;
-const lowList=items=>items.filter(i=>i.q<=i.min).sort((a,b)=>a.q-b.q);
+const lowList=items=>items.filter(i=>i.q<=i.min&&!isDeliv(i)).sort((a,b)=>a.q-b.q);
 const lowText=L=>["نواقص "+new Date().toLocaleDateString("en-GB"),...L.map((i,n)=>`${n+1}) ${i.name}`),"محتاجين نطلبهم، ابعت السعر والمتاح"].join("\n");
 function lowView(items){
   const L=lowList(items),head="<h2>النواقص ("+L.length+")</h2>";
@@ -1403,18 +1404,27 @@ function salesList(){
   if(salesR==="range")L=L.filter(x=>x.d>=from&&x.d<=to);
   return L.sort((a,b)=>a.d.localeCompare(b.d)||a.no-b.no);
 }
+/* الباقي على كل فاتورة آجل: اللي اتدفع بيخصم من الأقدم، فالباقي على العميل بيبقى على الأحدث */
+function creditRest(){
+  const net=new Map(calc(tx).parties.map(p=>[p.id,r2(p.net)])),by=new Map(),rest=new Map();
+  for(const t of tx){if(t.void||t.k!=="sale")continue;const id=invOf(t),g=by.get(id)||{id,party:t.party,d:t.d,no:Number(t.no||0),due:0};g.due=r2(g.due+t.total-(t.paid??t.total));by.set(id,g)}
+  for(const g of [...by.values()].filter(g=>g.due>.004).sort((a,b)=>b.d.localeCompare(a.d)||b.no-a.no)){
+    if(!net.has(g.party)){rest.set(g.id,g.due);continue}
+    const left=Math.max(0,net.get(g.party)),r=r2(Math.min(g.due,left));rest.set(g.id,r);net.set(g.party,r2(left-r))}
+  return rest;
+}
 /* فواتير الآجل لوحدها، الأحدث فوق */
 function creditView(){
   const parties=calc(tx).parties,by=new Map();
   for(const t of tx){if(t.void||t.k!=="sale")continue;const id=invOf(t);if(!by.has(id))by.set(id,[]);by.get(id).push(t)}
   const A=[...by].map(([id,recs])=>({id,f:recs[0],no:Number(recs[0].no||noOf("sale",id))||0,total:r2(recs.reduce((a,t)=>a+t.total,0)),paid:r2(recs.reduce((a,t)=>a+(t.paid??t.total),0))})).filter(x=>x.total-x.paid>.004).sort((a,b)=>b.f.d.localeCompare(a.f.d)||b.no-a.no);
   /* اللي خلّص كل حسابه فواتيره تخرج من هنا */
-  const L=A.filter(x=>{const p=parties.find(y=>y.id===x.f.party);return !p||r2(p.net)>.004}),done=A.length-L.length,old=done?`<p><small>${done} فاتورة اتسددت وخرجت من هنا، وتلاقيها في «المبيعات».</small></p>`:"";
+  const rest=creditRest(),L=A.filter(x=>(rest.get(x.id)||0)>.004),done=A.length-L.length,old=done?`<p><small>${done} فاتورة اتسددت وخرجت من هنا، وتلاقيها في «المبيعات».</small></p>`:"";
   const head=`<div class="invhead"><h2>فواتير الآجل</h2></div>`;
   if(!L.length)return head+"<p>مفيش فواتير آجل عليها فلوس.</p>"+old;
-  return head+`<div class="sum two-sum"><span><small>عدد الفواتير</small>${L.length}</span><span><small>الآجل وقت البيع</small>${money(L.reduce((a,x)=>a+x.total-x.paid,0))}</span></div>`+old+L.map(x=>{const p=parties.find(y=>y.id===x.f.party),net=p?r2(p.net):null;
+  return head+`<div class="sum two-sum"><span><small>عدد الفواتير</small>${L.length}</span><span><small>الباقي على الفواتير</small>${money(L.reduce((a,x)=>a+rest.get(x.id),0))}</span></div>`+old+L.map(x=>{const p=parties.find(y=>y.id===x.f.party),net=p?r2(p.net):null;
     return `<div class="step"><div class="it-top"><strong>${esc(p?.name||x.f.cust||"بدون اسم")}</strong><span>${esc(x.f.d)}</span></div><small>فاتورة رقم ${x.no} · الإجمالي ${money(x.total)} · دفع ${money(x.paid)}</small>
-    <p class="low" style="margin:8px 0 4px">آجل: ${money(x.total-x.paid)} ج.م</p>${net===null?"":`<p style="margin:0 0 8px"><small>كل اللي عليه دلوقتي: ${money(net)} ج.م</small></p>`}<button type="button" data-showinv="${esc(x.id)}">عرض الفاتورة</button></div>`}).join("");
+    <p class="low" style="margin:8px 0 4px">فاضل عليها: ${money(rest.get(x.id))} ج.م</p>${r2(x.total-x.paid-rest.get(x.id))>.004?`<small>اتسدد منها ${money(x.total-x.paid-rest.get(x.id))} من ${money(x.total-x.paid)}</small>`:""}${net===null?"":`<p style="margin:0 0 8px"><small>كل اللي عليه دلوقتي: ${money(net)} ج.م</small></p>`}<button type="button" data-showinv="${esc(x.id)}">عرض الفاتورة</button></div>`}).join("");
 }
 function salesView(all){
   const L=salesList(),names=Object.fromEntries(all.map(i=>[i.id,i])),t=today();
@@ -1426,9 +1436,9 @@ function salesView(all){
   const nav=(k,label,d,off)=>`<button type="button" class="alt" data-sn="${k}" ${off?"disabled":""}>${ARW(d)}<span>${label}</span></button>`;
   h+=`<div class="pager">${nav("first","أول","M7 6l6 6-6 6M13 6l6 6-6 6",n===0)}${nav("prev","سابق","M9 6l6 6-6 6",n===0)}<strong aria-live="polite">${n+1} / ${L.length}</strong>${nav("next","لاحق","M15 6l-6 6 6 6",n===L.length-1)}${nav("last","آخر","M17 6l-6 6 6 6M11 6l-6 6 6 6",n===L.length-1)}</div>`;
   const f=v.recs[0];
-  return h+`<div class="step"><div class="it-top"><strong>فاتورة رقم ${v.no}</strong><span>${esc(v.d)}</span></div>${f.cust||f.phone?`<small>العميل: ${esc([f.cust,f.phone].filter(Boolean).join(" · "))}</small>`:""}${f.note?`<small>ملاحظة: ${esc(f.note)}</small>`:""}
+  return h+`<div class="step"><div class="it-top"><strong>فاتورة رقم ${v.no} <em class="pt${v.paid<v.total?" cr":""}">${v.paid<v.total?"آجل":"كاش"}</em></strong><span>${esc(v.d)}</span></div>${f.cust||f.phone?`<small>العميل: ${esc([f.cust,f.phone].filter(Boolean).join(" · "))}</small>`:""}${f.note?`<small>ملاحظة: ${esc(f.note)}</small>`:""}
     <table style="margin:10px 0"><thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>المجموع</th></tr></thead><tbody>${v.recs.map(r=>`<tr><td>${esc(names[r.item]?.name||"صنف")}<small> (${esc(names[r.item]?.code||"")})</small></td><td>${r.qty}</td><td>${money((r.total+(r.disc||0))/r.qty)}</td><td>${money(r.total+(r.disc||0))}</td></tr>`).join("")}</tbody><tfoot>${v.recs.some(r=>r.disc)?`<tr><td colspan="3">الخصم</td><td>${money(v.recs.reduce((a,r)=>a+(r.disc||0),0))}</td></tr>`:""}<tr><td colspan="3">الإجمالي</td><td>${money(v.total)}</td></tr></tfoot></table>
-    ${v.paid<v.total?`<p class="low" style="margin:0 0 8px">آجل: ${money(v.total-v.paid)} ج.م</p>`:""}
+    ${v.paid<v.total?`<p class="low" style="margin:0 0 8px">آجل: ${money(v.total-v.paid)} ج.م · فاضل دلوقتي: ${money(creditRest().get(v.id)||0)}</p>`:""}
     <div class="grid"><button type="button" data-showinv="${esc(v.id)}">عرض الفاتورة</button><button type="button" class="alt" data-editinv="${esc(v.id)}" data-kind="sale">تعديل</button></div>${discBox(v.id,r2(v.recs.reduce((a,r)=>a+(r.disc||0),0)))}</div>`;
 }
 document.addEventListener("click",e=>{
@@ -1972,7 +1982,7 @@ document.addEventListener("change",async e=>{if(e.target.id!=="restorefile"||!e.
 function itemErrors(items){
   const count=f=>{const m={};for(const i of items){const k=f(i);if(k)m[k]=(m[k]||0)+1}return m};
   const nm=i=>norm(i.name).replace(/\s+/g," ").trim(),bar=i=>String(i.bar||"").trim(),names=count(nm),bars=count(bar);
-  return items.filter(i=>!(isDeliv(i)&&unitCost(i)>0)).map(i=>{const c=r2(unitCost(i)),e=[];
+  return items.filter(i=>!isDeliv(i)).map(i=>{const c=r2(unitCost(i)),e=[];
     if(!(c>0))e.push(i.q>0?"ملوش تكلفة":"رصيده صفر وملوش تكلفة (الشرا متسجلش أو اتلغى)");
     if(!(i.price>0))e.push("ملوش سعر بيع");
     else if(c>0&&i.price<c-.005)e.push("سعر القطاعي "+money(i.price)+" أقل من التكلفة "+money(c));
@@ -2031,17 +2041,17 @@ document.addEventListener("touchend",e=>{
 },{passive:true});
 /* ── رصيد التوصيل: صنف بجنيه للوحدة، بيتشحن بشرا ويتصرف في فواتير البيع ── */
 const DELIV="رصيد توصيل";
-const isDeliv=i=>!!i&&norm(i.name)===norm(DELIV);
+const isDeliv=i=>!!i&&[DELIV,"توصيل","توصيل للعميل"].some(n=>norm(i.name)===norm(n));
 function dlvView(items){
   const it=items.find(isDeliv),left=it?it.q:0,mine=it?tx.filter(t=>!t.void&&t.item===it.id&&["buy","sale","sret","adj","bret"].includes(t.k)):[];
   const sum=f=>r2(mine.filter(f).reduce((a,t)=>a+t.qty,0)),up=sum(t=>t.k==="buy"),used=r2(sum(t=>t.k==="sale")-sum(t=>t.k==="sret"));
-  const pct=up?Math.max(0,Math.min(100,left/up*100)):0,low=left<=50;
+  const pct=up?Math.max(0,Math.min(100,left/up*100)):0,low=false;
   return `<div class="dcard${low?" low":""}"><div class="dtop"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS.dlv}"/></svg><span>رصيد التوصيل</span></div>
   <div class="dnum">${money(left)} <small>ج.م</small></div>
   <div class="dbar"><i style="width:${pct}%"></i></div>
   <div class="dst"><span>اتشحن<b>${money(up)}</b></span><span>اتصرف<b>${money(used)}</b></span></div></div>
   ${low?`<p class="lossmsg">${left?"الرصيد قرب يخلص، اشحنه.":"مفيش رصيد، اشحنه من تحت."}</p>`:""}
-  <h3>شحن الرصيد</h3><div class="dchips">${[100,300,500].map(n=>`<button type="button" class="alt" data-dchip="${n}">${n}</button>`).join("")}</div>
+  <p><small>الشحن اختياري: تقدر تضيف «توصيل» في الفاتورة من غيره.</small></p><h3>شحن الرصيد</h3><div class="dchips">${[100,300,500].map(n=>`<button type="button" class="alt" data-dchip="${n}">${n}</button>`).join("")}</div>
   <label>المبلغ اللي دفعته<input id="damt" inputmode="decimal" autocomplete="off" placeholder="300"></label>
   <button type="button" class="save" id="dtop">⚡ اشحن الرصيد</button>
   <h3>الحركات</h3>${[...mine].reverse().slice(0,100).map(t=>{const plus=t.k==="buy"||t.k==="sret"||(t.k==="adj"&&t.qty>0);return `<div class="row"><div>${t.k==="buy"?"شحن":t.k==="sale"?"توصيل"+(t.cust?" · "+esc(t.cust):""):t.k==="sret"?"مرتجع":"تعديل"}<small>${esc(t.d)}</small></div><b class="${plus?"good":"low"}">${plus?"+":"−"} ${money(Math.abs(t.qty))}</b></div>`}).join("")||"<p>لسه مفيش حركات.</p>"}`;
@@ -2150,7 +2160,7 @@ async function mkDone(id){
     /* طلب قديم اتعمل على القطاعي بيفضل على القطاعي */
     comm+=qty*Math.max(0,sell-(Number(l.base)===it.price?it.price:mkPrice(it)));
     recs.push({k:"sale",item:it.id,qty,total:r2(qty*sell),inv,no,cust:o.cust,phone:o.phone,ord:id})}
-  if(fee){if(!dl||dl.q<fee)return say("رصيد التوصيل "+money(dl?dl.q:0)+" بس، اشحنه أو قلل تمن التوصيل");recs.push({k:"sale",item:dl.id,qty:fee,total:fee,inv,no,cust:o.cust,phone:o.phone,ord:id})}
+  if(fee){if(!dl)return say("ضيف صنف اسمه «توصيل» الأول");recs.push({k:"sale",item:dl.id,qty:fee,total:fee,inv,no,cust:o.cust,phone:o.phone,ord:id})}
   comm=r2(comm);asking=true;
   try{
     const sold=mkSold(o);
@@ -2250,7 +2260,7 @@ function render(){
   if(nv.dataset.h!==navH){const ex=$("extras"),y=nv.scrollTop;nv.dataset.h=navH;nv.innerHTML=navH;if(ex)nv.appendChild(ex);nv.scrollTop=y}
   const {items,all,parties,book,s}=calc(tx),stock=items.reduce((a,i)=>a+i.v,0);let h="";
   if(tab==="home"){
-    const low=items.filter(i=>i.q<=i.min);
+    const low=items.filter(i=>i.q<=i.min&&!isDeliv(i));
     h=`${bkLate()?`<p><button type="button" class="save" id="bknow">⚠️ خد نسخة احتياطية دلوقتي</button></p>`:""}<div class="grid"><button type="button" class="stat peek" id="peek" aria-pressed="${cashShow}"><small>الخزينة · ${cashShow?"إخفاء":"إظهار"}</small><b>${cashShow?money(s.cash):"••••••"}</b></button><div class="stat"><small>رأس المال</small><b>${cashShow?money(s.capital):"••••••"}</b></div>${stat("مبيعات الشهر",money(s.msales))}${stat("مجمل ربح الشهر",money(s.mprofit))}${stat("مصروفات الشهر",money(s.exp))}<button type="button" class="stat peek" id="godiff"><small>زيادة وعجز الشهر · دوس</small><b class="good">زيادة ${money(diffSums(s.dl).up)}</b><b class="low">عجز ${money(diffSums(s.dl).down)}</b></button>${stat("صافي ربح الشهر",money(s.mprofit-s.exp+s.mdiff))}${stat("بضاعة بالتكلفة",money(stock))}${stat("ليك (الكناش)",money(owed(parties,1)))}${stat("عليك (الكناش)",money(owed(parties,-1)))}</div>`;
     if(items.length){const ok=balance(calc(tx)).ok;h+=`<button type="button" id="gobal" class="verdict ${ok?"ok":"no"}" style="margin-top:10px">${ok?"✓ الحسابات مظبوطة":"✕ فيه مشكلة في الحسابات، دوس هنا"}</button>`}
     if(needsClean())h+=`<p><button type="button" id="cleanold">نضّف التعديلات القديمة</button></p>`;
@@ -2517,12 +2527,30 @@ function start(user){
   const uid=user.uid,latest={};
   const col=F.collection(fdb,"users",uid,"months"),shopRef=F.doc(fdb,"users",uid,"meta","shop");
   F.onSnapshot(shopRef,d=>{if(d.exists())applyShop(d.data())},()=>{});
+  /* كل شهر ممكن يتقسم على أكتر من مستند (حد المستند 1 ميجا): m-2027-01 ثم m-2027-01_2 … */
+  const LIMIT=400000,enc=new TextEncoder(),size=r=>enc.encode(JSON.stringify(r)).length+32;
+  const parts={};
+  const partNo=id=>Number(id.split("_")[1]||1),partId=(k,n)=>n>1?k+"_"+n:k;
+  const split=list=>{const out=[[]];let n=0;for(const r of list){const z=size(r);if(out.at(-1).length&&n+z>LIMIT){out.push([]);n=0}out.at(-1).push(r);n+=z}return out};
   store={
     latest:k=>latest[k],
     set:async(k,list)=>{
       const prev=months[k]||[],added=list.length>prev.length&&prev.every((r,i)=>list[i]===r);
       /* الإضافة بـ arrayUnion عشان جهازين مايمسحوش شغل بعض */
-      const p=F.setDoc(F.doc(col,k),{list:added?F.arrayUnion(...list.slice(prev.length)):list},{merge:true});
+      const have=parts[k]||[],jobs=[];let batch=null;
+      if(added){
+        const fresh=list.slice(prev.length),n=Math.max(1,have.length),last=have[n-1]||[];
+        const full=last.length&&[...last,...fresh].reduce((a,r)=>a+size(r),0)>LIMIT;
+        jobs.push(F.setDoc(F.doc(col,partId(k,full?n+1:n)),{list:F.arrayUnion(...fresh)},{merge:true}));
+      }else{
+        const next=split(list);
+        batch=F.writeBatch(fdb);
+        for(let i=0;i<Math.max(next.length,have.length);i++){const part=next[i]||[];
+          if(!have[i]||JSON.stringify(have[i])!==JSON.stringify(part))batch.set(F.doc(col,partId(k,i+1)),{list:part},{merge:true})}
+        jobs.push(batch.commit());
+      }
+      latest[k]=list;
+      const p=Promise.all(jobs);
       p.catch(e=>say("تنبيه: الحفظ على السيرفر فشل ("+(e?.code||"خطأ")+")"));
       await Promise.race([p,new Promise(r=>setTimeout(r,1200))]);
     }
@@ -2531,8 +2559,10 @@ function start(user){
   F.onSnapshot(col,{includeMetadataChanges:true},q=>{
     if(!ready&&q.metadata.fromCache&&q.empty&&navigator.onLine)return;
     clearTimeout(timer);
-    for(const d of q.docs)latest[d.id]=d.data().list||[];
-    const next=Object.fromEntries(q.docs.map(d=>[d.id,latest[d.id]]));
+    for(const k of Object.keys(parts))delete parts[k];
+    for(const d of q.docs){const k=d.id.split("_")[0];(parts[k]||=[])[partNo(d.id)-1]=d.data().list||[]}
+    const next={};
+    for(const k of Object.keys(parts)){parts[k]=Array.from(parts[k],x=>x||[]);next[k]=latest[k]=parts[k].flat()}
     const changed=JSON.stringify(next)!==JSON.stringify(months);
     months=next;rebuild();
     const first=!ready;if(first){ready=true;say("")}
@@ -2661,7 +2691,7 @@ window.mk={marketers:[],orders:[],state:"load",
 <button type="button" id="upd-go" style="flex:none;width:auto;min-width:0;margin:0;background:#d4a72c;color:#111;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700">دوس هنا</button>
 </div>
 <script>
-(()=>{const VER="f7bb349a12",box=document.getElementById("upd"),go=document.getElementById("upd-go");
+(()=>{const VER="30b3f3ad7a",box=document.getElementById("upd"),go=document.getElementById("upd-go");
 async function check(){try{if(!navigator.onLine)return;const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(/^[0-9a-f]{10}$/.test(v))box.hidden=v===VER}catch(e){}}
 go.onclick=async()=>{go.disabled=true;go.textContent="بيحدّث…";try{await fetch(location.href,{cache:"reload"})}catch(e){}location.reload()};
 check();setInterval(check,5*60*1000);
